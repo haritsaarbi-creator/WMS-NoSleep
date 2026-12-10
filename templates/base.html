@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Safran - WMS &amp; CPFR Platform{% endblock %}</title>
+    <script>
+        (function () {
+            try {
+                var v = localStorage.getItem('sidebarCollapsed');
+                if (v === null) v = window.innerWidth < 1024 ? '1' : '0';
+                if (v === '1') document.documentElement.classList.add('sidebar-collapsed');
+            } catch (e) {}
+        })();
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+
+        #sidebar { width: 16rem; }
+        html.sb-ready #sidebar { transition: width .2s ease; }
+        html.sidebar-collapsed #sidebar { width: 4.5rem; }
+        html.sidebar-collapsed #sidebar .sb-label { display: none; }
+        html.sidebar-collapsed #sidebar .sb-brand { justify-content: center; padding-left: 0; padding-right: 0; }
+        html.sidebar-collapsed #sidebar .sb-nav { padding-left: .5rem; padding-right: .5rem; }
+        html.sidebar-collapsed #sidebar .sb-link { justify-content: center; padding-left: 0; padding-right: 0; }
+        html.sidebar-collapsed #sidebar .sb-hr { margin-left: .75rem; margin-right: .75rem; }
+        html.sidebar-collapsed #sidebar .sb-userwrap { padding: .5rem; }
+        html.sidebar-collapsed #sidebar .sb-user { flex-direction: column; padding: .5rem 0; gap: .75rem; }
+        html.sidebar-collapsed #sidebar .sb-logout { margin-left: 0; }
+
+        @media print {
+            body { height: auto !important; overflow: visible !important; background: #ffffff !important; display: block !important; }
+            #sidebar, main > header, .no-print { display: none !important; }
+            main, #mainScrollContainer { height: auto !important; overflow: visible !important; padding: 0 !important; background: #ffffff !important; }
+        }
+    </style>
+</head>
+{% set nav_items = [
+    ('home', '/', 'fa-chart-pie', 'text-blue-400', 'Home'),
+    ('activity_log', '/activity-log', 'fa-clock-rotate-left', 'text-sky-400', 'Activity Log'),
+    ('material_movement', '/material-movement', 'fa-barcode', 'text-emerald-400', 'Material Movement'),
+    ('rack_detail', '/rack-detail', 'fa-cubes', 'text-amber-400', 'Rack Detail'),
+    ('rack_barcodes', '/rack-barcodes', 'fa-tags', 'text-teal-400', 'Rack Barcodes (224)'),
+    ('forecasting', '/forecasting', 'fa-chart-line', 'text-cyan-400', 'Outbound Forecasting'),
+    ('master', '/master', 'fa-folder-open', 'text-rose-400', 'Master Material Data'),
+    ('profile', '/profile', 'fa-user-gear', 'text-indigo-400', 'Profile & Settings'),
+] %}
+{% set u = profile if profile is defined and profile else (request.state.user if request.state and request.state.user else {'full_name': 'Ahmad', 'role': 'Section Head', 'email': '', 'phone': '', 'avatar': ''}) %}
+{% set n = (u.full_name or 'Ahmad').split() %}
+{% set initial_letters = (n[0][0] ~ (n[1][0] if n|length > 1 else ''))|upper %}
+
+<body
+    class="bg-slate-50 flex h-screen overflow-hidden m-0 p-0"
+    data-user-name="{{ u.full_name or 'Ahmad' }}"
+    data-user-role="{{ u.role or 'Section Head' }}"
+    data-user-email="{{ u.email or '' }}"
+    data-user-phone="{{ u.phone or '' }}"
+    data-user-avatar="{{ u.avatar or '' }}"
+>
+
+    <!-- ================= SIDEBAR NAVY ================= -->
+    <aside id="sidebar" class="bg-[#0F172A] flex flex-col justify-between border-r border-slate-800 shrink-0 select-none overflow-hidden overflow-x-hidden">
+        <div class="min-w-0">
+            <!-- Logo Header -->
+            <div class="sb-brand flex items-center gap-3 px-6 py-5">
+                <div class="bg-emerald-500 w-10 h-10 rounded-xl flex items-center justify-center text-white text-xl shadow-lg shadow-emerald-500/20 shrink-0">
+                    <i class="fa-solid fa-box"></i>
+                </div>
+                <div class="sb-label whitespace-nowrap">
+                    <h1 class="text-white font-bold text-base leading-tight">WMS RACK</h1>
+                    <p class="text-slate-400 text-[10px] tracking-wider mt-0.5">OPTIMIZER v1.0</p>
+                </div>
+            </div>
+            <hr class="sb-hr border-slate-800 mx-4 mb-4">
+
+            <!-- Navigation Menu -->
+            <nav class="sb-nav flex flex-col px-3 gap-1 overflow-y-auto overflow-x-hidden max-h-[calc(100vh-200px)]">
+                {% for key, href, icon, color, label in nav_items %}
+                <a href="{{ href }}" title="{{ label }}"
+                   class="sb-link flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors {% if active_page == key %}bg-slate-800/80 text-white font-semibold shadow-sm{% else %}text-slate-400 hover:bg-slate-800/40 hover:text-white{% endif %}">
+                    <i class="fa-solid {{ icon }} w-5 text-center shrink-0 {{ color }}"></i>
+                    <span class="sb-label text-sm whitespace-nowrap">{{ label }}</span>
+                </a>
+                {% endfor %}
+            </nav>
+        </div>
+
+        <!-- Bottom Sidebar User Profile -->
+        <div class="sb-userwrap p-4 border-t border-slate-800">
+            <div class="sb-user flex items-center gap-3 bg-slate-800/40 p-3 rounded-xl border border-slate-700/40">
+                <a href="/profile" data-avatar-slot data-initials="{{ initial_letters }}" title="{{ u.full_name }}"
+                   class="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-sm shrink-0 overflow-hidden">
+                    <img id="sidebarAvatarImg" src="{{ u.avatar or '' }}" alt="Profile photo"
+                         class="w-full h-full object-cover {% if not u.avatar %}hidden{% endif %}">
+                    <span id="sidebarAvatarInitials" class="{% if u.avatar %}hidden{% endif %}">{{ initial_letters }}</span>
+                </a>
+                <a href="/profile" class="sb-label overflow-hidden min-w-0 flex-1 group">
+                    <p id="sidebarUserName" class="text-white text-xs font-semibold truncate group-hover:text-blue-300 transition-colors">{{ u.full_name }}</p>
+                    <p id="sidebarUserRole" class="text-slate-400 text-[10px] truncate">{{ u.role }}</p>
+                </a>
+                <a href="/logout" title="Logout" class="sb-logout ml-auto text-slate-400 hover:text-rose-400 transition-colors shrink-0">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ================= MAIN CONTENT AREA ================= -->
+    <main class="flex-1 min-w-0 flex flex-col h-screen overflow-hidden">
+
+        <!-- Full-Width Top Header -->
+        <header class="bg-[#0F172A] px-6 py-4 flex justify-between items-center border-b border-slate-800 w-full shrink-0">
+            <div class="flex items-center gap-4 text-white font-semibold text-sm min-w-0">
+                <button id="sidebarToggle" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="Toggle sidebar navigation" title="Toggle sidebar"
+                        class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-300 hover:bg-slate-800 hover:text-white transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <span class="text-lg shrink-0">🚀</span>
+                <span class="truncate">Safran - Warehouse Command Center Overview</span>
+            </div>
+            <div class="flex items-center gap-6 text-slate-300 text-xs font-medium shrink-0">
+                <div class="flex items-center gap-2">
+                    <i class="fa-regular fa-calendar text-slate-400"></i>
+                    <span>{{ request.state.today if request.state and request.state.today else '' }}</span>
+                </div>
+                <button type="button" aria-label="Notifications" class="bg-slate-800 hover:bg-slate-700 w-8 h-8 rounded-full flex items-center justify-center text-white transition-colors relative">
+                    <i class="fa-regular fa-bell text-xs"></i>
+                    <span class="absolute top-1 right-1 w-2 h-2 bg-rose-500 rounded-full"></span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Dynamic Page Content -->
+        <div id="mainScrollContainer" class="flex-1 overflow-y-auto p-8 bg-slate-50">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <script>
+        function computeUserInitials(name) {
+            var clean = (name || 'Ahmad').trim();
+            if (!clean) return 'AH';
+            var parts = clean.split(/\s+/);
+            if (parts.length >= 2) {
+                return (parts[0][0] + parts[1][0]).toUpperCase();
+            }
+            return clean.slice(0, 2).toUpperCase();
+        }
+
+        function setAvatarElement(imgEl, initEl, avatarUrl, initials) {
+            if (initEl) initEl.textContent = initials;
+            if (!imgEl || !initEl) return;
+
+            if (avatarUrl) {
+                var cleanUrl = avatarUrl.split('?')[0];
+                imgEl.src = cleanUrl + '?v=' + Date.now();
+                imgEl.classList.remove('hidden');
+                initEl.classList.add('hidden');
+            } else {
+                imgEl.removeAttribute('src');
+                imgEl.classList.add('hidden');
+                initEl.classList.remove('hidden');
+            }
+        }
+
+        window.syncAllProfileUI = function (prof) {
+            if (!prof) return;
+            var fullName = (prof.full_name || '').trim() || 'Ahmad';
+            var role = (prof.role || '').trim() || 'Section Head';
+            var email = (prof.email || '').trim();
+            var phone = (prof.phone || '').trim();
+            var avatar = (prof.avatar || '').trim();
+            var initials = computeUserInitials(fullName);
+
+            var sbName = document.getElementById('sidebarUserName');
+            var sbRole = document.getElementById('sidebarUserRole');
+            var sbImg = document.getElementById('sidebarAvatarImg');
+            var sbInit = document.getElementById('sidebarAvatarInitials');
+            var sbSlot = document.querySelector('#sidebar [data-avatar-slot]');
+
+            if (sbName) sbName.textContent = fullName;
+            if (sbRole) sbRole.textContent = role;
+            if (sbSlot) {
+                sbSlot.setAttribute('data-initials', initials);
+                sbSlot.setAttribute('title', fullName);
+            }
+            setAvatarElement(sbImg, sbInit, avatar, initials);
+
+            var cardName = document.getElementById('profileCardName');
+            var cardRole = document.getElementById('profileCardRole');
+            var cardImg = document.getElementById('profileCardAvatarImg');
+            var cardInit = document.getElementById('profileCardInitials');
+            var roleBadge = document.getElementById('permissionRoleBadge');
+
+            if (cardName) cardName.textContent = fullName;
+            if (cardRole) cardRole.textContent = role;
+            if (roleBadge) roleBadge.textContent = role;
+            setAvatarElement(cardImg, cardInit, avatar, initials);
+
+            try {
+                localStorage.setItem('wms_user_profile', JSON.stringify({
+                    full_name: fullName,
+                    role: role,
+                    email: email,
+                    phone: phone,
+                    avatar: avatar,
+                    two_factor_auth: prof.two_factor_auth !== undefined ? Boolean(prof.two_factor_auth) : true
+                }));
+            } catch (e) {}
+        };
+
+        window.applyProfileToSidebar = window.syncAllProfileUI;
+
+        (function () {
+            var root = document.documentElement;
+            var btn = document.getElementById('sidebarToggle');
+            function sync() {
+                if (btn) btn.setAttribute('aria-expanded', String(!root.classList.contains('sidebar-collapsed')));
+            }
+            sync();
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () {
+                    root.classList.add('sb-ready');
+                });
+            });
+            if (btn) {
+                btn.addEventListener('click', function () {
+                    var collapsed = root.classList.toggle('sidebar-collapsed');
+                    try { localStorage.setItem('sidebarCollapsed', collapsed ? '1' : '0'); } catch (e) {}
+                    sync();
+                });
+            }
+
+            var ds = document.body ? document.body.dataset : {};
+            var serverUser = {
+                full_name: ds.userName || 'Ahmad',
+                role: ds.userRole || 'Section Head',
+                email: ds.userEmail || '',
+                phone: ds.userPhone || '',
+                avatar: ds.userAvatar || ''
+            };
+
+            window.syncAllProfileUI(serverUser);
+        })();
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

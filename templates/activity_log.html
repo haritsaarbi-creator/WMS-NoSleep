@@ -1,0 +1,789 @@
+{% extends "base.html" %}
+
+{% block title %}Activity Log - WMS Rack Optimizer{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900">Activity Log</h1>
+    <p class="text-sm text-slate-500 mt-0.5">
+      Chronological operational activity from Scan / Input (Putting Away &amp; Picking)
+    </p>
+  </div>
+
+  <!-- Filter & Action Bar -->
+  <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Date Range Unified Input + Popover -->
+        <div class="relative" id="dateRangeWrapper">
+          <button
+            type="button"
+            id="dateRangeBtn"
+            class="h-9 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center gap-2 transition"
+          >
+            <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span id="dateRangeLabel">All Dates</span>
+            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+
+          <!-- Popover -->
+          <div
+            id="dateRangePopover"
+            class="hidden absolute left-0 mt-2 z-40 bg-white border border-slate-200 rounded-xl shadow-xl p-4 w-[540px] max-w-[92vw]"
+          >
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+              <button
+                type="button"
+                id="optTodayBtn"
+                class="flex items-center gap-2 text-xs font-semibold text-slate-800 hover:text-blue-600 transition"
+              >
+                <span id="dotToday" class="w-2.5 h-2.5 rounded-full bg-transparent border border-slate-300 inline-block"></span>
+                <span>Today</span>
+              </button>
+
+              <button
+                type="button"
+                id="optAllDatesBtn"
+                class="text-xs font-medium text-slate-500 hover:text-slate-800"
+              >
+                Reset (All Dates)
+              </button>
+            </div>
+
+            <div class="mb-3">
+              <button
+                type="button"
+                id="optRangeBtn"
+                class="flex items-center gap-2 text-xs font-semibold text-slate-700 hover:text-blue-600 transition text-left"
+              >
+                <span id="dotRange" class="w-2.5 h-2.5 rounded-full bg-transparent border border-slate-300 inline-block shrink-0"></span>
+                <span>Date Range (Start Date - End Date)</span>
+              </button>
+            </div>
+
+            <div id="rangeCalendarsBox" class="grid grid-cols-1 sm:grid-cols-2 gap-4 transition opacity-50 pointer-events-none">
+              <!-- Start Date -->
+              <div class="border border-slate-200 rounded-lg p-3">
+                <div class="text-xs font-semibold text-slate-700 text-center mb-2">Start Date</div>
+                <div class="flex items-center justify-between mb-2 gap-1">
+                  <select id="startMonthSelect" class="text-xs font-medium border border-slate-200 rounded px-1.5 py-1 text-slate-700" disabled></select>
+                  <select id="startYearSelect" class="text-xs font-medium border border-slate-200 rounded px-1.5 py-1 text-slate-700" disabled></select>
+                  <div class="flex items-center gap-1">
+                    <button type="button" id="startPrevBtn" class="p-1 rounded hover:bg-slate-100 text-slate-600 text-xs disabled:opacity-40" disabled>&lt;</button>
+                    <button type="button" id="startNextBtn" class="p-1 rounded hover:bg-slate-100 text-slate-600 text-xs disabled:opacity-40" disabled>&gt;</button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-7 text-center text-[11px] font-medium text-slate-400 mb-1">
+                  <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+                </div>
+                <div id="startCalendarGrid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
+              </div>
+
+              <!-- End Date -->
+              <div class="border border-slate-200 rounded-lg p-3">
+                <div class="text-xs font-semibold text-slate-700 text-center mb-2">End Date</div>
+                <div class="flex items-center justify-between mb-2 gap-1">
+                  <select id="endMonthSelect" class="text-xs font-medium border border-slate-200 rounded px-1.5 py-1 text-slate-700" disabled></select>
+                  <select id="endYearSelect" class="text-xs font-medium border border-slate-200 rounded px-1.5 py-1 text-slate-700" disabled></select>
+                  <div class="flex items-center gap-1">
+                    <button type="button" id="endPrevBtn" class="p-1 rounded hover:bg-slate-100 text-slate-600 text-xs disabled:opacity-40" disabled>&lt;</button>
+                    <button type="button" id="endNextBtn" class="p-1 rounded hover:bg-slate-100 text-slate-600 text-xs disabled:opacity-40" disabled>&gt;</button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-7 text-center text-[11px] font-medium text-slate-400 mb-1">
+                  <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+                </div>
+                <div id="endCalendarGrid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 mt-4 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                id="cancelDateBtn"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                id="applyDateBtn"
+                class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Activity Type Dropdown -->
+        <select
+          id="activityTypeSelect"
+          class="h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="All">Activity Type (All)</option>
+          <option value="Picking">Picking</option>
+          <option value="Putting Away">Putting Away</option>
+        </select>
+
+        <!-- Download Excel Button -->
+        <button
+          type="button"
+          id="exportExcelBtn"
+          class="h-9 px-3 rounded-lg border border-emerald-600 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Export Excel</span>
+        </button>
+      </div>
+
+      <!-- Search Events Input -->
+      <div class="relative min-w-[210px] flex-1 sm:flex-initial">
+        <input
+          type="text"
+          id="searchInput"
+          placeholder="Search events..."
+          class="w-full h-9 pl-3 pr-8 rounded-lg border border-slate-300 bg-white text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <svg class="w-4 h-4 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table Directly Below Filter -->
+  <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <th class="py-3 px-4">
+              <button type="button" id="sortTimestampBtn" class="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-slate-600 hover:text-slate-900">
+                <span>Timestamp</span>
+                <span id="sortIndicator" class="text-[10px] font-normal normal-case text-blue-600">(Most Recent - Oldest)</span>
+              </button>
+            </th>
+            <th class="py-3 px-4">Event / Placement Details</th>
+            <th class="py-3 px-4">Material Code / Name</th>
+            <th class="py-3 px-4">Operator</th>
+            <th class="py-3 px-4">Note</th>
+          </tr>
+        </thead>
+        <tbody id="activityTableBody" class="divide-y divide-slate-100 text-xs text-slate-700">
+          <tr>
+            <td colspan="5" class="py-8 text-center text-slate-400">Loading log data...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination Footer (10 / 25 / 50 / 100 rows per page) -->
+    <div class="flex flex-wrap items-center justify-end gap-4 px-4 py-3 border-t border-slate-200 bg-slate-50/60 text-xs text-slate-600">
+      <div class="inline-flex items-center gap-2">
+        <span>Rows per page:</span>
+        <select
+          id="pageSizeSelect"
+          class="h-7 px-2 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="10" selected>10</option>
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
+      </div>
+      <span id="paginationInfo">0 - 0 / 0</span>
+      <div class="inline-flex items-center gap-1">
+        <button
+          type="button"
+          id="prevPageBtn"
+          class="w-7 h-7 rounded-md border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 inline-flex items-center justify-center text-slate-700"
+          aria-label="Previous page"
+        >
+          &lt;
+        </button>
+        <button
+          type="button"
+          id="nextPageBtn"
+          class="w-7 h-7 rounded-md border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 inline-flex items-center justify-center text-slate-700"
+          aria-label="Next page"
+        >
+          &gt;
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Read-Only Full Note Hover Popover (No Submit / Cancel) -->
+<div
+  id="noteHoverPopover"
+  class="hidden fixed z-50 pointer-events-none max-w-sm bg-white border border-slate-200 rounded-xl shadow-xl p-3.5 text-xs text-slate-700 leading-relaxed"
+>
+  <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-1">Note Detail</div>
+  <div id="noteHoverText" class="whitespace-pre-wrap break-words text-slate-800"></div>
+</div>
+
+<!-- Edit Note Modal Pop-up (Submit & Cancel) -->
+<div
+  id="noteEditModal"
+  class="hidden fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"
+>
+  <div class="bg-white border border-slate-200 rounded-xl shadow-2xl w-full max-w-md p-5">
+    <div class="flex items-center justify-between mb-2">
+      <h2 class="text-sm font-bold text-slate-900">Operator Note</h2>
+      <span id="noteModalMeta" class="text-[11px] text-slate-500"></span>
+    </div>
+    <p class="text-xs text-slate-500 mb-3">
+      Record any special events or conditions during Putting Away / Picking.
+    </p>
+    <textarea
+      id="noteModalTextarea"
+      rows="4"
+      placeholder="Write note here..."
+      class="w-full rounded-lg border border-slate-300 p-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+    ></textarea>
+    <div class="flex items-center justify-end gap-2 mt-4">
+      <button
+        type="button"
+        id="noteCancelBtn"
+        class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        id="noteSubmitBtn"
+        class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white"
+      >
+        Submit
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  let state = {
+    mode: "all",
+    startDate: null,
+    endDate: null,
+    activityType: "All",
+    search: "",
+    sort: "desc",
+    page: 1,
+    pageSize: 10,
+    items: [],
+  };
+
+  function toIso(y, m, d) {
+    return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+
+  function parseIso(isoStr) {
+    if (!isoStr) return null;
+    const parts = isoStr.split("-");
+    if (parts.length !== 3) return null;
+    return { y: Number(parts[0]), m: Number(parts[1]) - 1, d: Number(parts[2]) };
+  }
+
+  function formatDisplayDate(isoStr) {
+    const p = parseIso(isoStr);
+    if (!p) return "";
+    return `${p.d} ${MONTHS_SHORT[p.m]} ${p.y}`;
+  }
+
+  function todayIso() {
+    const now = new Date();
+    return toIso(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+
+  // Date Range Popover Logic
+  const nowObj = new Date();
+  let tempMode = "all";
+  let tempStart = null;
+  let tempEnd = null;
+  let startView = { y: nowObj.getFullYear(), m: nowObj.getMonth() };
+  let endView = { y: nowObj.getFullYear(), m: nowObj.getMonth() };
+
+  const dateRangeBtn = document.getElementById("dateRangeBtn");
+  const dateRangePopover = document.getElementById("dateRangePopover");
+  const dateRangeLabel = document.getElementById("dateRangeLabel");
+  const dotToday = document.getElementById("dotToday");
+  const dotRange = document.getElementById("dotRange");
+  const optTodayBtn = document.getElementById("optTodayBtn");
+  const optRangeBtn = document.getElementById("optRangeBtn");
+  const optAllDatesBtn = document.getElementById("optAllDatesBtn");
+  const cancelDateBtn = document.getElementById("cancelDateBtn");
+  const applyDateBtn = document.getElementById("applyDateBtn");
+  const rangeCalendarsBox = document.getElementById("rangeCalendarsBox");
+
+  const startMonthSelect = document.getElementById("startMonthSelect");
+  const startYearSelect = document.getElementById("startYearSelect");
+  const endMonthSelect = document.getElementById("endMonthSelect");
+  const endYearSelect = document.getElementById("endYearSelect");
+
+  function initYearMonthSelects() {
+    const years = [2025, 2026, 2027];
+    [startMonthSelect, endMonthSelect].forEach((sel) => {
+      sel.innerHTML = MONTHS_SHORT.map((name, idx) => `<option value="${idx}">${name.toUpperCase()}</option>`).join("");
+    });
+    [startYearSelect, endYearSelect].forEach((sel) => {
+      sel.innerHTML = years.map((yr) => `<option value="${yr}">${yr}</option>`).join("");
+    });
+  }
+
+  function syncDots() {
+    if (tempMode === "today") {
+      dotToday.className = "w-2.5 h-2.5 rounded-full bg-blue-600 inline-block shrink-0";
+      dotRange.className = "w-2.5 h-2.5 rounded-full bg-transparent border border-slate-300 inline-block shrink-0";
+    } else if (tempMode === "range") {
+      dotToday.className = "w-2.5 h-2.5 rounded-full bg-transparent border border-slate-300 inline-block shrink-0";
+      dotRange.className = "w-2.5 h-2.5 rounded-full bg-blue-600 inline-block shrink-0";
+    } else {
+      dotToday.className = "w-2.5 h-2.5 rounded-full bg-transparent border border-slate-300 inline-block shrink-0";
+      dotRange.className = "w-2.5 h-2.5 rounded-full bg-transparent border border-slate-300 inline-block shrink-0";
+    }
+  }
+
+  function syncRangeCalendarLock() {
+    const isRangeActive = tempMode === "range";
+    if (rangeCalendarsBox) {
+      rangeCalendarsBox.classList.toggle("opacity-50", !isRangeActive);
+      rangeCalendarsBox.classList.toggle("pointer-events-none", !isRangeActive);
+    }
+    [startMonthSelect, startYearSelect, endMonthSelect, endYearSelect].forEach((sel) => {
+      if (sel) sel.disabled = !isRangeActive;
+    });
+    ["startPrevBtn", "startNextBtn", "endPrevBtn", "endNextBtn"].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.disabled = !isRangeActive;
+    });
+  }
+
+  function renderCalendar(gridEl, viewObj, selectedIso, onSelectIso, isRangeActive) {
+    startMonthSelect.value = String(startView.m);
+    startYearSelect.value = String(startView.y);
+    endMonthSelect.value = String(endView.m);
+    endYearSelect.value = String(endView.y);
+
+    const firstDay = new Date(viewObj.y, viewObj.m, 1).getDay();
+    const daysInMonth = new Date(viewObj.y, viewObj.m + 1, 0).getDate();
+
+    let html = "";
+    for (let i = 0; i < firstDay; i++) {
+      html += `<span></span>`;
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = toIso(viewObj.y, viewObj.m, day);
+      const isSelected = selectedIso === iso;
+      const cls = isSelected
+        ? "w-7 h-7 mx-auto rounded-full bg-blue-600 text-white font-semibold flex items-center justify-center disabled:opacity-70"
+        : "w-7 h-7 mx-auto rounded-full hover:bg-blue-50 text-slate-700 flex items-center justify-center disabled:hover:bg-transparent";
+      html += `<button type="button" data-iso="${iso}" class="${cls}" ${!isRangeActive ? "disabled" : ""}>${day}</button>`;
+    }
+    gridEl.innerHTML = html;
+
+    if (isRangeActive) {
+      gridEl.querySelectorAll("button[data-iso]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          onSelectIso(btn.getAttribute("data-iso"));
+        });
+      });
+    }
+  }
+
+  function refreshCalendars() {
+    syncRangeCalendarLock();
+    const isRangeActive = tempMode === "range";
+    renderCalendar(
+      document.getElementById("startCalendarGrid"),
+      startView,
+      tempStart,
+      (iso) => {
+        tempStart = iso;
+        tempMode = "range";
+        if (tempEnd && tempEnd < tempStart) {
+          tempEnd = tempStart;
+        }
+        syncDots();
+        refreshCalendars();
+      },
+      isRangeActive
+    );
+    renderCalendar(
+      document.getElementById("endCalendarGrid"),
+      endView,
+      tempEnd,
+      (iso) => {
+        tempEnd = iso;
+        tempMode = "range";
+        if (tempStart && tempEnd < tempStart) {
+          tempStart = tempEnd;
+        }
+        syncDots();
+        refreshCalendars();
+      },
+      isRangeActive
+    );
+  }
+
+  function updateDateRangeLabel() {
+    if (state.mode === "today" && state.startDate) {
+      dateRangeLabel.textContent = `Today - ${formatDisplayDate(state.startDate)}`;
+    } else if (state.mode === "range" && state.startDate && state.endDate) {
+      dateRangeLabel.textContent = `${formatDisplayDate(state.startDate)} - ${formatDisplayDate(state.endDate)}`;
+    } else if (state.mode === "range" && state.startDate) {
+      dateRangeLabel.textContent = `${formatDisplayDate(state.startDate)} - ...`;
+    } else {
+      dateRangeLabel.textContent = "All Dates";
+    }
+  }
+
+  dateRangeBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    tempMode = state.mode;
+    tempStart = state.startDate;
+    tempEnd = state.endDate;
+    const sParsed = parseIso(tempStart || todayIso());
+    const eParsed = parseIso(tempEnd || todayIso());
+    if (sParsed) startView = { y: sParsed.y, m: sParsed.m };
+    if (eParsed) endView = { y: eParsed.y, m: eParsed.m };
+    syncDots();
+    refreshCalendars();
+    dateRangePopover.classList.toggle("hidden");
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!document.getElementById("dateRangeWrapper").contains(e.target)) {
+      dateRangePopover.classList.add("hidden");
+    }
+  });
+
+  optTodayBtn.addEventListener("click", () => {
+    const t = todayIso();
+    tempMode = "today";
+    tempStart = t;
+    tempEnd = t;
+    const p = parseIso(t);
+    startView = { y: p.y, m: p.m };
+    endView = { y: p.y, m: p.m };
+    syncDots();
+    refreshCalendars();
+  });
+
+  optRangeBtn.addEventListener("click", () => {
+    const t = todayIso();
+    tempMode = "range";
+    if (!tempStart) tempStart = t;
+    if (!tempEnd || tempEnd < tempStart) tempEnd = tempStart;
+    const p = parseIso(tempStart);
+    if (p) {
+      startView = { y: p.y, m: p.m };
+      endView = { y: p.y, m: p.m };
+    }
+    syncDots();
+    refreshCalendars();
+  });
+
+  optAllDatesBtn.addEventListener("click", () => {
+    tempMode = "all";
+    tempStart = null;
+    tempEnd = null;
+    syncDots();
+    refreshCalendars();
+  });
+
+  cancelDateBtn.addEventListener("click", () => {
+    dateRangePopover.classList.add("hidden");
+  });
+
+  applyDateBtn.addEventListener("click", () => {
+    state.mode = tempMode;
+    state.startDate = tempStart;
+    state.endDate = tempEnd;
+    state.page = 1;
+    updateDateRangeLabel();
+    dateRangePopover.classList.add("hidden");
+    fetchLogs();
+  });
+
+  startMonthSelect.addEventListener("change", () => { startView.m = Number(startMonthSelect.value); refreshCalendars(); });
+  startYearSelect.addEventListener("change", () => { startView.y = Number(startYearSelect.value); refreshCalendars(); });
+  endMonthSelect.addEventListener("change", () => { endView.m = Number(endMonthSelect.value); refreshCalendars(); });
+  endYearSelect.addEventListener("change", () => { endView.y = Number(endYearSelect.value); refreshCalendars(); });
+
+  document.getElementById("startPrevBtn").addEventListener("click", () => {
+    if (startView.m === 0) { startView.m = 11; startView.y -= 1; } else { startView.m -= 1; }
+    refreshCalendars();
+  });
+  document.getElementById("startNextBtn").addEventListener("click", () => {
+    if (startView.m === 11) { startView.m = 0; startView.y += 1; } else { startView.m += 1; }
+    refreshCalendars();
+  });
+  document.getElementById("endPrevBtn").addEventListener("click", () => {
+    if (endView.m === 0) { endView.m = 11; endView.y -= 1; } else { endView.m -= 1; }
+    refreshCalendars();
+  });
+  document.getElementById("endNextBtn").addEventListener("click", () => {
+    if (endView.m === 11) { endView.m = 0; endView.y += 1; } else { endView.m += 1; }
+    refreshCalendars();
+  });
+
+  // Filters, Sort, Export, Pagination
+  document.getElementById("activityTypeSelect").addEventListener("change", (e) => {
+    state.activityType = e.target.value;
+    state.page = 1;
+    fetchLogs();
+  });
+
+  let searchTimer = null;
+  document.getElementById("searchInput").addEventListener("input", (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.search = e.target.value;
+      state.page = 1;
+      fetchLogs();
+    }, 200);
+  });
+
+  document.getElementById("sortTimestampBtn").addEventListener("click", () => {
+    state.sort = state.sort === "desc" ? "asc" : "desc";
+    document.getElementById("sortIndicator").textContent =
+      state.sort === "asc" ? "(Oldest - Most Recent)" : "(Most Recent - Oldest)";
+    state.page = 1;
+    fetchLogs();
+  });
+
+  function buildQueryParams() {
+    const params = new URLSearchParams();
+    if (state.startDate) params.set("start_date", state.startDate);
+    if (state.endDate) params.set("end_date", state.endDate);
+    if (state.activityType) params.set("activity_type", state.activityType);
+    if (state.search) params.set("search", state.search);
+    if (state.sort) params.set("sort", state.sort);
+    return params.toString();
+  }
+
+  document.getElementById("exportExcelBtn").addEventListener("click", () => {
+    const qs = buildQueryParams();
+    window.location.href = `/api/activity-log/export${qs ? "?" + qs : ""}`;
+  });
+
+  document.getElementById("pageSizeSelect").addEventListener("change", (e) => {
+    state.pageSize = Number(e.target.value) || 10;
+    state.page = 1;
+    renderTable();
+  });
+
+  document.getElementById("prevPageBtn").addEventListener("click", () => {
+    if (state.page > 1) {
+      state.page -= 1;
+      renderTable();
+    }
+  });
+
+  document.getElementById("nextPageBtn").addEventListener("click", () => {
+    const maxPage = Math.max(1, Math.ceil(state.items.length / state.pageSize));
+    if (state.page < maxPage) {
+      state.page += 1;
+      renderTable();
+    }
+  });
+
+  // Read-only Note Hover Popover
+  const noteHoverPopover = document.getElementById("noteHoverPopover");
+  const noteHoverText = document.getElementById("noteHoverText");
+
+  function positionHoverPopover(e) {
+    const pad = 14;
+    const popW = 360;
+    const popH = 140;
+    let left = e.clientX + pad;
+    let top = e.clientY + pad;
+    if (left + popW > window.innerWidth) left = Math.max(12, e.clientX - popW - pad);
+    if (top + popH > window.innerHeight) top = Math.max(12, e.clientY - popH - pad);
+    noteHoverPopover.style.left = `${left}px`;
+    noteHoverPopover.style.top = `${top}px`;
+  }
+
+  function showNotePopover(noteContent, e) {
+    noteHoverText.textContent = noteContent && noteContent.trim() ? noteContent : "-";
+    noteHoverPopover.classList.remove("hidden");
+    positionHoverPopover(e);
+  }
+
+  function hideNotePopover() {
+    noteHoverPopover.classList.add("hidden");
+  }
+
+  // Edit Note Modal (Pencil Button -> Pop-up with Submit & Cancel)
+  const noteEditModal = document.getElementById("noteEditModal");
+  const noteModalTextarea = document.getElementById("noteModalTextarea");
+  const noteModalMeta = document.getElementById("noteModalMeta");
+  const noteCancelBtn = document.getElementById("noteCancelBtn");
+  const noteSubmitBtn = document.getElementById("noteSubmitBtn");
+  let activeEditLogId = null;
+
+  function openNoteModal(item) {
+    activeEditLogId = item.id;
+    noteModalMeta.textContent = `${item.event_title} • ${item.material_code}`;
+    noteModalTextarea.value = item.note || "";
+    noteEditModal.classList.remove("hidden");
+    noteModalTextarea.focus();
+  }
+
+  function closeNoteModal() {
+    activeEditLogId = null;
+    noteEditModal.classList.add("hidden");
+  }
+
+  noteCancelBtn.addEventListener("click", closeNoteModal);
+
+  noteEditModal.addEventListener("click", (e) => {
+    if (e.target === noteEditModal) closeNoteModal();
+  });
+
+  noteSubmitBtn.addEventListener("click", async () => {
+    if (activeEditLogId === null) return;
+    const logId = activeEditLogId;
+    const newNote = noteModalTextarea.value;
+
+    const formData = new URLSearchParams();
+    formData.set("note", newNote);
+
+    const res = await fetch(`/api/activity-log/${logId}/note`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: formData.toString(),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      const target = state.items.find((it) => it.id === logId);
+      if (target) target.note = data.note;
+      closeNoteModal();
+      renderTable();
+    }
+  });
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById("activityTableBody");
+    const total = state.items.length;
+
+    if (total === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">No activity records match the selected filters.</td></tr>`;
+      document.getElementById("paginationInfo").textContent = "0 - 0 / 0";
+      document.getElementById("prevPageBtn").disabled = true;
+      document.getElementById("nextPageBtn").disabled = true;
+      return;
+    }
+
+    const maxPage = Math.ceil(total / state.pageSize);
+    if (state.page > maxPage) state.page = maxPage;
+
+    const startIdx = (state.page - 1) * state.pageSize;
+    const endIdx = Math.min(startIdx + state.pageSize, total);
+    const pageItems = state.items.slice(startIdx, endIdx);
+
+    tbody.innerHTML = pageItems
+      .map(
+        (item) => `
+        <tr class="hover:bg-slate-50/80 transition align-top" data-row-id="${item.id}">
+          <td class="py-3 px-4 whitespace-nowrap text-slate-600 font-medium">${escapeHtml(item.timestamp)}</td>
+          <td class="py-3 px-4">
+            <div class="font-semibold text-slate-900">${escapeHtml(item.event_title)}</div>
+            <div class="text-slate-500 mt-0.5">${escapeHtml(item.placement_sub)}</div>
+          </td>
+          <td class="py-3 px-4 text-slate-800">${escapeHtml(item.material_display)}</td>
+          <td class="py-3 px-4 whitespace-nowrap text-slate-700">${escapeHtml(item.operator)}</td>
+          <td class="py-3 px-4 max-w-[260px]">
+            <div class="flex items-center justify-between gap-2">
+              <span
+                class="note-preview-text block truncate text-slate-700 cursor-default"
+                data-id="${item.id}"
+              >${escapeHtml(item.note || "-")}</span>
+              <button
+                type="button"
+                class="edit-note-btn p-1 rounded hover:bg-slate-200/70 text-slate-500 hover:text-slate-900 shrink-0"
+                title="Add / edit note"
+                data-id="${item.id}"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `
+      )
+      .join("");
+
+    document.getElementById("paginationInfo").textContent = `${startIdx + 1} - ${endIdx} / ${total}`;
+    document.getElementById("prevPageBtn").disabled = state.page <= 1;
+    document.getElementById("nextPageBtn").disabled = state.page >= maxPage;
+
+    tbody.querySelectorAll(".note-preview-text").forEach((el) => {
+      const id = String(el.getAttribute("data-id") || "");
+      const item = state.items.find((it) => String(it.id) === id);
+      el.addEventListener("mouseenter", (e) => showNotePopover(item ? item.note : "", e));
+      el.addEventListener("mousemove", positionHoverPopover);
+      el.addEventListener("mouseleave", hideNotePopover);
+    });
+
+    tbody.querySelectorAll(".edit-note-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        hideNotePopover();
+        const id = String(btn.getAttribute("data-id") || "");
+        const item = state.items.find((it) => String(it.id) === id);
+        if (item) openNoteModal(item);
+      });
+    });
+  }
+
+  async function fetchLogs() {
+    const qs = buildQueryParams();
+    const res = await fetch(`/api/activity-log${qs ? "?" + qs : ""}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    state.items = data.items || [];
+    renderTable();
+  }
+
+  initYearMonthSelects();
+  updateDateRangeLabel();
+  fetchLogs();
+
+  // Segarkan otomatis tiap 10 detik dan saat tab dibuka kembali
+  setInterval(fetchLogs, 10000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) fetchLogs();
+  });
+})();
+</script>
+{% endblock %}

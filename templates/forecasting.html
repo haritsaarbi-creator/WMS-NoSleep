@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+{% block title %}Safran - Outbound Forecasting{% endblock %}
+{% block content %}
+<!-- Page Title -->
+<div class="mb-6">
+    <h2 class="text-2xl font-bold text-slate-900">Outbound Forecasting</h2>
+    <p class="text-slate-500 text-sm mt-1">Outbound requirement projection based on historical data — Moving Average (3-month forecast horizon), Linear Regression (6-month forecast horizon), and Holt-Winters (12-month forecast horizon).</p>
+</div>
+
+<!-- Top Amber Warning Banner -->
+<div class="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xl px-4 py-3 mb-4 flex items-start gap-2.5 shadow-xs">
+    <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5 shrink-0"></i>
+    <div class="leading-relaxed">
+        <b>Warning:</b> The longer the forecast horizon, the <b>greater the degree of uncertainty</b>. These projections are intended <b>solely as a planning reference</b>, not an absolute guarantee.
+    </div>
+</div>
+
+<!-- Quick Usage Guide & Minimum Historical Data Requirements -->
+<div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm mb-5">
+    <div class="mb-3.5">
+        <h3 class="text-sm font-bold text-slate-900">Forecasting Method Quick Guide</h3>
+        <p class="text-xs text-slate-400 mt-0.5">Data pattern characteristics and minimum historical data requirements for each method.</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="p-3.5 rounded-lg border border-slate-200/90 bg-slate-50/50">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <span class="text-xs font-bold text-slate-900">Moving Average</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-600 border border-blue-100">3-month forecast horizon</span>
+            </div>
+            <p class="text-[11px] text-slate-600 mt-2 leading-relaxed">
+                <b>Data characteristics:</b> Best suited for relatively stable or flat demand without a strong long-term trend, closely tracking recent monthly levels.
+            </p>
+            <p class="text-[11px] font-semibold text-slate-700 mt-1.5">Minimum historical data: &ge; 6 months</p>
+        </div>
+
+        <div class="p-3.5 rounded-lg border border-slate-200/90 bg-slate-50/50">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <span class="text-xs font-bold text-slate-900">Linear Regression</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-600 border border-blue-100">6-month forecast horizon</span>
+            </div>
+            <p class="text-[11px] text-slate-600 mt-2 leading-relaxed">
+                <b>Data characteristics:</b> Best suited for datasets exhibiting a fairly consistent upward or downward linear trend over a medium-term horizon.
+            </p>
+            <p class="text-[11px] font-semibold text-slate-700 mt-1.5">Minimum historical data: &ge; 12 months</p>
+        </div>
+
+        <div class="p-3.5 rounded-lg border border-slate-200/90 bg-slate-50/50">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <span class="text-xs font-bold text-slate-900">Holt-Winters</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-600 border border-blue-100">12-month forecast horizon</span>
+            </div>
+            <p class="text-[11px] text-slate-600 mt-2 leading-relaxed">
+                <b>Data characteristics:</b> Best suited for monthly datasets with recurring annual seasonality (12-month cycle) combined with trend, progressively updating level, trend, and seasonal components.
+            </p>
+            <p class="text-[11px] font-semibold text-slate-700 mt-1.5">Minimum historical data: &ge; 24 months</p>
+        </div>
+    </div>
+</div>
+
+<!-- Upload & Method Selection Form -->
+<div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm mb-5">
+    <form action="/forecasting" method="post" enctype="multipart/form-data" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div class="lg:col-span-6">
+            <div class="flex flex-wrap items-baseline justify-between gap-2 mb-1.5">
+                <label for="file" class="block text-xs font-semibold text-slate-700">Upload Historical Data File (.xlsx / .csv)</label>
+                <span class="text-[11px] text-slate-400">Column 1: Period/Month &middot; Column 2: Actual Demand</span>
+            </div>
+            <input
+                type="file"
+                id="file"
+                name="file"
+                accept=".xlsx,.csv"
+                required
+                class="block w-full h-[38px] text-xs text-slate-600 file:h-full file:mr-3 file:px-3.5 file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-600 hover:file:bg-blue-100 border border-slate-300 rounded-lg cursor-pointer bg-white"
+            >
+        </div>
+
+        <div class="lg:col-span-4">
+            <label for="method" class="block text-xs font-semibold text-slate-700 mb-1.5">Forecasting Method &amp; Horizon</label>
+            <select
+                id="method"
+                name="method"
+                required
+                class="w-full h-[38px] px-3 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            >
+                <option value="sma" {% if selected_method == "sma" %}selected{% endif %}>
+                    Moving Average (3-month forecast horizon)
+                </option>
+                <option value="linier" {% if selected_method == "linier" %}selected{% endif %}>
+                    Linear Regression (6-month forecast horizon)
+                </option>
+                <option value="holt_winters" {% if selected_method == "holt_winters" %}selected{% endif %}>
+                    Holt-Winters (12-month forecast horizon)
+                </option>
+            </select>
+        </div>
+
+        <div class="lg:col-span-2">
+            <div class="hidden lg:block text-xs font-semibold text-transparent select-none mb-1.5" aria-hidden="true">Action</div>
+            <button
+                type="submit"
+                class="w-full h-[38px] flex items-center justify-center gap-2 bg-blue-600 text-white text-xs font-semibold px-4 rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
+            >
+                <i class="fa-solid fa-chart-line"></i>
+                <span>Run Forecast</span>
+            </button>
+        </div>
+    </form>
+
+    {% if error %}
+    <div class="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg px-4 py-2.5 mt-4 flex items-start gap-2">
+        <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5 shrink-0"></i>
+        <span>{{ error }}</span>
+    </div>
+    {% endif %}
+</div>
+
+{% if data %}
+<!-- Four KPI Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 mb-5">
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex justify-between items-start">
+            <p class="text-xs text-slate-500">Selected Model</p>
+            <span class="w-7 h-7 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center text-xs"><i class="fa-solid fa-sliders"></i></span>
+        </div>
+        <p class="mt-3 text-xl font-bold text-slate-900">{{ kpi.model }}</p>
+        <p class="text-[11px] text-slate-400 mt-2">Active forecasting method</p>
+        <p class="text-[11px] font-semibold text-blue-600 mt-1">Forecasting {{ predictions|length }} months ahead</p>
+    </div>
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex justify-between items-start">
+            <p class="text-xs text-slate-500">Historical Error (MAPE)</p>
+            <span class="w-7 h-7 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center text-xs"><i class="fa-solid fa-chart-column"></i></span>
+        </div>
+        <p class="mt-3 text-3xl font-bold text-slate-900">{{ kpi.mape }}</p>
+        <p class="text-[11px] text-slate-400 mt-2">In-sample historical fit error</p>
+        <p class="text-[11px] font-semibold text-blue-600 mt-1">Lower % indicates tighter historical fit</p>
+    </div>
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex justify-between items-start">
+            <p class="text-xs text-slate-500">Peak Season Volume</p>
+            <span class="w-7 h-7 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center text-xs"><i class="fa-solid fa-arrow-trend-up"></i></span>
+        </div>
+        <p class="mt-3 text-3xl font-bold text-slate-900">{{ kpi.peak_volume }}<span class="text-lg font-medium text-slate-500"> units</span></p>
+        <p class="text-[11px] text-slate-400 mt-2">Highest projected demand in horizon</p>
+        <p class="text-[11px] font-semibold text-blue-600 mt-1">Peak slot &amp; handling reference</p>
+    </div>
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex justify-between items-start">
+            <p class="text-xs text-slate-500">Capacity Risk Status</p>
+            <span class="w-7 h-7 rounded-md {% if kpi.risk_color == 'rose' %}bg-amber-50 text-amber-600{% else %}bg-blue-50 text-blue-600{% endif %} flex items-center justify-center text-xs"><i class="fa-solid fa-shield-halved"></i></span>
+        </div>
+        <div class="mt-3">
+            {% if kpi.risk_color == "rose" %}
+            <span class="inline-block text-xs font-semibold px-2.5 py-1 rounded bg-rose-50 text-rose-600 border border-rose-200">{{ kpi.risk }}</span>
+            {% else %}
+            <span class="inline-block text-xs font-semibold px-2.5 py-1 rounded bg-emerald-50 text-emerald-600 border border-emerald-100">{{ kpi.risk }}</span>
+            {% endif %}
+        </div>
+        <p class="text-[11px] text-slate-400 mt-2">Threshold &middot; &gt; 120% historical mean</p>
+        <p class="text-[11px] font-semibold {% if kpi.risk_color == 'rose' %}text-amber-600{% else %}text-blue-600{% endif %} mt-1">
+            {% if kpi.risk_color == "rose" %}Elevated demand spike detected{% else %}Within baseline capacity range{% endif %}
+        </p>
+    </div>
+</div>
+
+<!-- Historical vs Forecasted Demand Chart -->
+<div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm mb-5">
+    <div class="flex justify-between items-start">
+        <div>
+            <h3 class="font-bold text-slate-900">Historical Sales vs Forecasted Demand</h3>
+            <p class="text-xs text-slate-400 mt-1">Actual historical series compared against {{ kpi.model }} projection</p>
+        </div>
+        <p class="text-xs font-bold text-slate-800">Forecasting {{ predictions|length }} months ahead</p>
+    </div>
+    <div class="flex items-center justify-between mt-4 text-[11px] text-slate-400">
+        <span>Demand units / period</span>
+        <span class="flex items-center gap-4">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm" style="background:#64748b"></span> Actual Sales</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm" style="background:#2563eb"></span> Forecasted Demand</span>
+        </span>
+    </div>
+    <div class="relative h-64 mt-2"><canvas id="forecastChart" aria-label="Historical and forecasted demand chart" role="img"></canvas></div>
+    <p class="text-[11px] text-slate-400 mt-3">Historical fit and future projection based on uploaded period series.</p>
+</div>
+
+<!-- Prediction Output Table -->
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="p-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h3 class="font-bold text-slate-900">Prediction Data Output</h3>
+            <p class="text-xs text-slate-400 mt-1">Projected demand per future period and volume status flag</p>
+        </div>
+        <div class="flex gap-3">
+            <a href="/forecasting/download" class="flex items-center gap-2 border border-slate-300 text-slate-700 text-xs font-semibold px-4 py-2 rounded-lg hover:bg-slate-50 transition-colors">
+                <i class="fa-solid fa-file-excel text-emerald-600"></i>
+                <span>Download Excel</span>
+            </a>
+        </div>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs min-w-[760px]">
+            <thead class="bg-slate-50 text-slate-500">
+                <tr>
+                    <th class="font-medium px-6 py-3">Month / Year</th>
+                    <th class="font-medium px-3 py-3">Historical Units</th>
+                    <th class="font-medium px-3 py-3">Forecasted Volume</th>
+                    <th class="font-medium px-3 py-3">Status Flag</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for row in predictions %}
+                <tr class="hover:bg-slate-50/60">
+                    <td class="px-6 py-4"><p class="font-semibold text-slate-800">{{ row.period }}</p></td>
+                    <td class="px-3 py-4 text-slate-400">{{ row.historical }}</td>
+                    <td class="px-3 py-4"><p class="font-semibold text-blue-600">{{ row.forecast }}</p></td>
+                    <td class="px-3 py-4">
+                        <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded
+                            {% if row.status_color == 'rose' %}bg-rose-50 text-rose-600 border border-rose-200
+                            {% else %}bg-emerald-50 text-emerald-600 border border-emerald-100{% endif %}">{{ row.status }}</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="px-6 py-3 border-t border-slate-100 flex flex-wrap justify-between gap-2 text-[11px] text-slate-400">
+        <span>Forecasting {{ predictions|length }} months ahead &middot; Model: {{ kpi.model }}</span>
+        <span>High Volume indicates forecast exceeding 1.2&times; historical average.</span>
+    </div>
+</div>
+
+<div class="flex flex-wrap justify-between gap-2 text-[11px] text-slate-400 mt-4">
+    <span>Demand forecasting output &middot; Generated from uploaded historical dataset</span>
+    <span>Export available in Excel / CSV format</span>
+</div>
+
+<script type="application/json" id="forecast-chart-json">
+    {{ chart_data | tojson }}
+</script>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if data %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+(function () {
+    var c = JSON.parse(document.getElementById('forecast-chart-json').textContent);
+    new Chart(document.getElementById('forecastChart'), {
+        type: 'line',
+        data: {
+            labels: c.labels,
+            datasets: [
+                {
+                    label: 'Actual Sales',
+                    data: c.actuals,
+                    borderColor: '#64748b',
+                    backgroundColor: '#64748b',
+                    tension: 0.25,
+                    pointRadius: 3,
+                    spanGaps: false
+                },
+                {
+                    label: 'Forecasted Demand',
+                    data: c.forecast,
+                    borderColor: '#2563eb',
+                    backgroundColor: '#2563eb',
+                    borderDash: [6, 6],
+                    tension: 0.25,
+                    pointRadius: 3
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: false,
+                    grid: { color: '#f1f5f9' },
+                    ticks: { color: '#94a3b8', font: { size: 10 }, precision: 0 }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { color: '#94a3b8', font: { size: 11 } }
+                }
+            }
+        }
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}

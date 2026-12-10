@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+
+{% block title %}Master Material Data - WMS Rack Optimizer{% endblock %}
+
+{% block content %}
+<div class="space-y-6 max-w-7xl">
+  <!-- Header -->
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">Master Material Data</h1>
+      <p class="text-sm text-slate-500 mt-0.5">
+        Spare part catalog, physical dimensions, unit weight, and aircraft component mapping.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      onclick="openAddMaterialModal()"
+      class="px-4 py-2.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-2 transition shadow-sm"
+    >
+      <i class="fa-solid fa-plus text-emerald-400"></i>
+      <span>Add Material</span>
+    </button>
+  </div>
+
+  <!-- Optional Alert Banner from Backend -->
+  {% if error is defined and error %}
+  <div class="bg-rose-50 border border-rose-300 text-rose-800 px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2.5">
+    <i class="fa-solid fa-circle-exclamation text-rose-500"></i>
+    <span>{{ error }}</span>
+  </div>
+  {% endif %}
+
+  {% if success is defined and success %}
+  <div class="bg-emerald-50 border border-emerald-300 text-emerald-800 px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2.5">
+    <i class="fa-solid fa-circle-check text-emerald-600"></i>
+    <span>{{ success }}</span>
+  </div>
+  {% endif %}
+
+  {% if message is defined and message %}
+  <div class="bg-blue-50 border border-blue-300 text-blue-800 px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2.5">
+    <i class="fa-solid fa-circle-info text-blue-600"></i>
+    <span>{{ message }}</span>
+  </div>
+  {% endif %}
+
+  <!-- KPI Summary Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+      <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Registered SKUs</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">{{ materials|length if materials else 0 }}</p>
+      <p class="text-xs text-emerald-600 font-medium mt-1">Active spare parts catalog</p>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+      <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Aircraft Component Groups</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">{{ aircraft_components|length if aircraft_components else 0 }}</p>
+      <p class="text-xs text-blue-600 font-medium mt-1">Configured assembly categories</p>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+      <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Dimension &amp; Weight Standard</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">cm / kg</p>
+      <p class="text-xs text-slate-500 font-medium mt-1">Used for rack slot capacity validation</p>
+    </div>
+  </div>
+
+  <!-- Search & Component Filter -->
+  <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center gap-3">
+    <div class="relative flex-1 min-w-[220px]">
+      <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+      <input
+        id="searchMaterialInput"
+        type="text"
+        oninput="filterMaterialsTable()"
+        placeholder="Search by material code, name, or component..."
+        class="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+      />
+    </div>
+
+    <select
+      id="filterComponentSelect"
+      onchange="filterMaterialsTable()"
+      class="px-3.5 py-2 text-xs font-semibold text-slate-700 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+    >
+      <option value="">All Aircraft Components</option>
+      {% for comp in aircraft_components or [] %}
+      <option value="{{ comp|lower }}">{{ comp }}</option>
+      {% endfor %}
+    </select>
+  </section>
+
+  <!-- Master Material Table -->
+  <section class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <th class="py-3.5 px-5">Material Code</th>
+            <th class="py-3.5 px-5">Material Name</th>
+            <th class="py-3.5 px-5">Dimensions (L &times; W &times; H)</th>
+            <th class="py-3.5 px-5">Weight (kg)</th>
+            <th class="py-3.5 px-5">Aircraft Component</th>
+            <th class="py-3.5 px-5 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody id="materialsTableBody" class="divide-y divide-slate-100 text-xs">
+          {% if materials %}
+            {% for m in materials %}
+            <tr
+              class="material-row hover:bg-slate-50/80 transition-colors"
+              data-search="{{ (m.code ~ ' ' ~ m.name ~ ' ' ~ m.aircraft_component)|lower }}"
+              data-component="{{ m.aircraft_component|lower }}"
+            >
+              <td class="py-3.5 px-5 font-mono font-bold text-slate-900">{{ m.code }}</td>
+              <td class="py-3.5 px-5 font-semibold text-slate-800">{{ m.name }}</td>
+              <td class="py-3.5 px-5 font-mono text-slate-600">
+                {{ m.length_cm }} &times; {{ m.width_cm }} &times; {{ m.height_cm }} cm
+              </td>
+              <td class="py-3.5 px-5 font-mono font-semibold text-slate-800">{{ m.weight_kg }} kg</td>
+              <td class="py-3.5 px-5">
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700">
+                  {{ m.aircraft_component }}
+                </span>
+              </td>
+              <td class="py-3.5 px-5 text-right">
+                <button
+                  type="button"
+                  data-id="{{ m.id }}"
+                  data-code="{{ m.code }}"
+                  data-name="{{ m.name }}"
+                  data-length="{{ m.length_cm }}"
+                  data-width="{{ m.width_cm }}"
+                  data-height="{{ m.height_cm }}"
+                  data-weight="{{ m.weight_kg }}"
+                  data-component="{{ m.aircraft_component }}"
+                  onclick="openEditMaterialModal(this)"
+                  class="px-3 py-1.5 rounded-lg border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition inline-flex items-center gap-1.5"
+                >
+                  <i class="fa-regular fa-pen-to-square text-slate-500"></i>
+                  <span>Edit</span>
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="6" class="py-10 text-center text-slate-400">
+                No material records found. Click <strong>Add Material</strong> to create one.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- ================= ADD / EDIT MATERIAL MODAL ================= -->
+<div
+  id="materialModal"
+  class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+>
+  <div class="bg-white border border-slate-200 rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-5">
+    <div class="flex items-center justify-between">
+      <div>
+        <h3 id="materialModalTitle" class="text-base font-bold text-slate-900">Add New Material</h3>
+        <p class="text-xs text-slate-500 mt-0.5">
+          Enter spare part specifications for warehouse storage and slotting.
+        </p>
+      </div>
+      <button
+        type="button"
+        onclick="closeMaterialModal()"
+        class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition"
+      >
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <form action="/master/save" method="post" class="space-y-4">
+      <input type="hidden" id="inputMaterialId" name="material_id" value="" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="inputCode" class="block text-xs font-semibold text-slate-600 mb-1.5">
+            Material Code (SKU)
+          </label>
+          <input
+            id="inputCode"
+            name="code"
+            type="text"
+            required
+            placeholder="e.g. M-08"
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 font-mono"
+          />
+        </div>
+
+        <div>
+          <label for="inputComponent" class="block text-xs font-semibold text-slate-600 mb-1.5">
+            Aircraft Component
+          </label>
+          <select
+            id="inputComponent"
+            name="aircraft_component"
+            required
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+          >
+            {% for comp in aircraft_components or [] %}
+            <option value="{{ comp }}">{{ comp }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label for="inputName" class="block text-xs font-semibold text-slate-600 mb-1.5">
+          Material Name
+        </label>
+        <input
+          id="inputName"
+          name="name"
+          type="text"
+          required
+          placeholder="e.g. Actuator Valve Assembly"
+          class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+        />
+      </div>
+
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label for="inputLength" class="block text-xs font-semibold text-slate-600 mb-1.5">
+            Length (cm)
+          </label>
+          <input
+            id="inputLength"
+            name="length_cm"
+            type="number"
+            step="0.1"
+            min="0.1"
+            required
+            placeholder="40"
+            class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 font-mono"
+          />
+        </div>
+
+        <div>
+          <label for="inputWidth" class="block text-xs font-semibold text-slate-600 mb-1.5">
+            Width (cm)
+          </label>
+          <input
+            id="inputWidth"
+            name="width_cm"
+            type="number"
+            step="0.1"
+            min="0.1"
+            required
+            placeholder="30"
+            class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 font-mono"
+          />
+        </div>
+
+        <div>
+          <label for="inputHeight" class="block text-xs font-semibold text-slate-600 mb-1.5">
+            Height (cm)
+          </label>
+          <input
+            id="inputHeight"
+            name="height_cm"
+            type="number"
+            step="0.1"
+            min="0.1"
+            required
+            placeholder="25"
+            class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 font-mono"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label for="inputWeight" class="block text-xs font-semibold text-slate-600 mb-1.5">
+          Unit Weight (kg)
+        </label>
+        <input
+          id="inputWeight"
+          name="weight_kg"
+          type="number"
+          step="0.1"
+          min="0.1"
+          required
+          placeholder="15.5"
+          class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 font-mono"
+        />
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 pt-2">
+        <button
+          type="button"
+          onclick="closeMaterialModal()"
+          class="py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="py-2.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold transition shadow-sm"
+        >
+          Save Material
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openAddMaterialModal() {
+    document.getElementById('materialModalTitle').textContent = 'Add New Material';
+    document.getElementById('inputMaterialId').value = '';
+    document.getElementById('inputCode').value = '';
+    document.getElementById('inputName').value = '';
+    document.getElementById('inputLength').value = '';
+    document.getElementById('inputWidth').value = '';
+    document.getElementById('inputHeight').value = '';
+    document.getElementById('inputWeight').value = '';
+    const compSelect = document.getElementById('inputComponent');
+    if (compSelect.options.length > 0) compSelect.selectedIndex = 0;
+
+    document.getElementById('materialModal').classList.remove('hidden');
+    setTimeout(() => document.getElementById('inputCode').focus(), 50);
+  }
+
+  function openEditMaterialModal(btn) {
+    document.getElementById('materialModalTitle').textContent = 'Edit Material';
+    document.getElementById('inputMaterialId').value = btn.dataset.id || btn.dataset.code || '';
+    document.getElementById('inputCode').value = btn.dataset.code || '';
+    document.getElementById('inputName').value = btn.dataset.name || '';
+    document.getElementById('inputLength').value = btn.dataset.length || '';
+    document.getElementById('inputWidth').value = btn.dataset.width || '';
+    document.getElementById('inputHeight').value = btn.dataset.height || '';
+    document.getElementById('inputWeight').value = btn.dataset.weight || '';
+    document.getElementById('inputComponent').value = btn.dataset.component || '';
+
+    document.getElementById('materialModal').classList.remove('hidden');
+    setTimeout(() => document.getElementById('inputName').focus(), 50);
+  }
+
+  function closeMaterialModal() {
+    document.getElementById('materialModal').classList.add('hidden');
+  }
+
+  function filterMaterialsTable() {
+    const query = (document.getElementById('searchMaterialInput').value || '').trim().toLowerCase();
+    const selectedComp = (document.getElementById('filterComponentSelect').value || '').trim().toLowerCase();
+
+    document.querySelectorAll('.material-row').forEach((row) => {
+      const textMatch = !query || (row.dataset.search || '').includes(query);
+      const compMatch = !selectedComp || (row.dataset.component || '') === selectedComp;
+      row.classList.toggle('hidden', !(textMatch && compMatch));
+    });
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}Home - WMS Rack Optimizer{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <!-- Page Header & Quick Actions -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">Home</h1>
+      <p class="text-sm text-slate-500 mt-0.5">
+        Daily warehouse throughput, operational KPIs, and recent activity overview
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      <a
+        href="/material-movement"
+        class="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center transition"
+      >
+        + Material Movement
+      </a>
+      <a
+        href="/activity-log"
+        class="h-9 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center transition"
+      >
+        Open Activity Log
+      </a>
+    </div>
+  </div>
+
+  <!-- Top KPI Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+      <div class="text-xs font-medium text-slate-500">Putting Away Today</div>
+      <div id="kpiPuttingToday" class="text-2xl font-bold text-slate-900 mt-1">
+        {{ overview.kpis.putting_today }}
+      </div>
+      <div class="text-[11px] text-emerald-600 font-medium mt-1">Inbound rack placement</div>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+      <div class="text-xs font-medium text-slate-500">Picking Today</div>
+      <div id="kpiPickingToday" class="text-2xl font-bold text-slate-900 mt-1">
+        {{ overview.kpis.picking_today }}
+      </div>
+      <div class="text-[11px] text-blue-600 font-medium mt-1">Outbound material release</div>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+      <div class="text-xs font-medium text-slate-500">Available Rack Slots</div>
+      <div class="text-2xl font-bold text-emerald-700 mt-1">
+        <span id="kpiAvailableSlots">{{ overview.kpis.available_slots }}</span>
+        <span class="text-sm font-medium text-slate-400">/ <span id="kpiTotalSlots">{{ overview.kpis.total_slots }}</span></span>
+      </div>
+      <div class="text-[11px] text-slate-500 mt-1">Empty slots ready for put-away</div>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+      <div class="text-xs font-medium text-slate-500">Rack Load Utilization</div>
+      <div id="kpiRackUtil" class="text-2xl font-bold text-slate-900 mt-1">
+        {{ overview.kpis.rack_utilization_pct }}%
+      </div>
+      <div class="text-[11px] text-slate-500 mt-1">Active rack weight capacity</div>
+    </div>
+  </div>
+
+  <!-- Main Charts Grid: Daily Warehouse Throughput + Rack Capacity Summary -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+    <!-- Daily Warehouse Throughput (8 cols) -->
+    <div class="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Daily Warehouse Throughput</h2>
+          <p class="text-xs text-slate-500">Daily Putting Away vs. Picking volume</p>
+        </div>
+        <select
+          id="throughputRangeSelect"
+          class="h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="7" selected>Last 7 Days</option>
+          <option value="14">Last 14 Days</option>
+          <option value="30">Last 30 Days</option>
+        </select>
+      </div>
+      <div class="relative flex-1 min-h-[250px]">
+        <canvas id="dailyThroughputChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Rack Capacity Summary (4 cols) -->
+    <div class="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex flex-col justify-between">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900">Rack Capacity Summary</h2>
+        <p class="text-xs text-slate-500 mb-4">Slot distribution across active storage racks</p>
+
+        <div class="space-y-3 text-xs">
+          <div class="p-3 rounded-lg bg-emerald-50/70 border border-emerald-100 flex items-center justify-between">
+            <span class="font-semibold text-emerald-800">Empty</span>
+            <span id="rackCountEmpty" class="text-sm font-bold text-emerald-900">
+              {{ overview.rack_capacity_summary["Empty"] }}
+            </span>
+          </div>
+          <div class="p-3 rounded-lg bg-amber-50/70 border border-amber-100 flex items-center justify-between">
+            <span class="font-semibold text-amber-800">Near Capacity</span>
+            <span id="rackCountNear" class="text-sm font-bold text-amber-900">
+              {{ overview.rack_capacity_summary["Near Capacity"] }}
+            </span>
+          </div>
+          <div class="p-3 rounded-lg bg-rose-50/70 border border-rose-100 flex items-center justify-between">
+            <span class="font-semibold text-rose-800">Full</span>
+            <span id="rackCountFull" class="text-sm font-bold text-rose-900">
+              {{ overview.rack_capacity_summary["Full"] }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+        <span class="text-slate-500">Visual rack occupancy map</span>
+        <a href="/rack-detail" class="font-semibold text-blue-600 hover:text-blue-700">
+          View all &rarr;
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Activity Snapshot -->
+  <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900">Recent Activity</h2>
+        <p class="text-xs text-slate-500">Latest 5 movements recorded from Material Movement</p>
+      </div>
+      <a href="/activity-log" class="text-xs font-semibold text-blue-600 hover:text-blue-700">
+        Activity Log
+      </a>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <th class="py-2.5 px-4">Timestamp</th>
+            <th class="py-2.5 px-4">Event / Placement Details</th>
+            <th class="py-2.5 px-4">Material Code / Name</th>
+            <th class="py-2.5 px-4">Operator</th>
+            <th class="py-2.5 px-4">Note</th>
+          </tr>
+        </thead>
+        <tbody id="recentActivityBody" class="divide-y divide-slate-100 text-xs text-slate-700">
+          {% for row in overview.recent_activities %}
+          <tr class="hover:bg-slate-50/70 align-top">
+            <td class="py-3 px-4 whitespace-nowrap text-slate-600 font-medium">{{ row.timestamp }}</td>
+            <td class="py-3 px-4">
+              <div class="font-semibold text-slate-900">{{ row.event_title }}</div>
+              <div class="text-slate-500 mt-0.5">{{ row.placement_sub }}</div>
+            </td>
+            <td class="py-3 px-4 text-slate-800">{{ row.material_display }}</td>
+            <td class="py-3 px-4 whitespace-nowrap text-slate-700">{{ row.operator }}</td>
+            <td class="py-3 px-4 text-slate-600 max-w-[260px] truncate" title="{{ row.note }}">{{ row.note }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" class="py-6 text-center text-slate-400">No activity records available.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script id="initialThroughputData" type="application/json">{{ overview.throughput | tojson }}</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  const rawEl = document.getElementById("initialThroughputData");
+  let initialThroughput = { labels: [], putting_away: [], picking: [] };
+  if (rawEl && rawEl.textContent) {
+    try {
+      initialThroughput = JSON.parse(rawEl.textContent);
+    } catch (err) {
+      initialThroughput = { labels: [], putting_away: [], picking: [] };
+    }
+  }
+
+  const canvasEl = document.getElementById("dailyThroughputChart");
+  if (!canvasEl || typeof Chart === "undefined") return;
+  const ctxCanvas = canvasEl.getContext("2d");
+
+  const throughputChart = new Chart(ctxCanvas, {
+    type: "bar",
+    data: {
+      labels: initialThroughput.labels || [],
+      datasets: [
+        {
+          label: "Putting Away",
+          data: initialThroughput.putting_away || [],
+          backgroundColor: "#2563eb",
+          borderRadius: 5,
+        },
+        {
+          label: "Picking",
+          data: initialThroughput.picking || [],
+          backgroundColor: "#10b981",
+          borderRadius: 5,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: "top",
+          labels: { boxWidth: 12, font: { size: 11 } },
+        },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+        y: { beginAtZero: true, ticks: { precision: 0, font: { size: 11 } } },
+      },
+    },
+  });
+
+  const rangeSelect = document.getElementById("throughputRangeSelect");
+  if (rangeSelect) {
+    async function refreshOverview() {
+      const days = Number(rangeSelect.value) || 7;
+      const res = await fetch(`/api/home/overview?days=${days}`);
+      if (!res.ok) return;
+      const data = await res.json();
+
+      if (data.kpis) {
+        const elPut = document.getElementById("kpiPuttingToday");
+        const elPick = document.getElementById("kpiPickingToday");
+        const elAvail = document.getElementById("kpiAvailableSlots");
+        const elTotal = document.getElementById("kpiTotalSlots");
+        const elUtil = document.getElementById("kpiRackUtil");
+        if (elPut) elPut.textContent = data.kpis.putting_today;
+        if (elPick) elPick.textContent = data.kpis.picking_today;
+        if (elAvail) elAvail.textContent = data.kpis.available_slots;
+        if (elTotal) elTotal.textContent = data.kpis.total_slots;
+        if (elUtil) elUtil.textContent = `${data.kpis.rack_utilization_pct}%`;
+      }
+
+      if (data.rack_capacity_summary) {
+        const elEmpty = document.getElementById("rackCountEmpty");
+        const elNear = document.getElementById("rackCountNear");
+        const elFull = document.getElementById("rackCountFull");
+        if (elEmpty) elEmpty.textContent = data.rack_capacity_summary["Empty"] ?? 0;
+        if (elNear) elNear.textContent = data.rack_capacity_summary["Near Capacity"] ?? 0;
+        if (elFull) elFull.textContent = data.rack_capacity_summary["Full"] ?? 0;
+      }
+
+      if (data.throughput) {
+        throughputChart.data.labels = data.throughput.labels || [];
+        throughputChart.data.datasets[0].data = data.throughput.putting_away || [];
+        throughputChart.data.datasets[1].data = data.throughput.picking || [];
+        throughputChart.update();
+      }
+    }
+    rangeSelect.addEventListener("change", refreshOverview);
+    // Segarkan otomatis tiap 10 detik dan saat tab dibuka kembali
+    setInterval(refreshOverview, 10000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshOverview();
+    });
+  }
+})();
+</script>
+{% endblock %}

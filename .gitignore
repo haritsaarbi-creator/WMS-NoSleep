@@ -1,0 +1,16 @@
+# Kunci rahasia Firebase
+*firebase-adminsdk*.json
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+.env
+
+# Database lokal
+data/*.db
+
+# Foto profil hasil upload user
+static/avatars/*
+!static/avatars/.gitkeep

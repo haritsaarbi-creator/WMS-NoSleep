@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Safran - WMS Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-[#0F172A] flex items-center justify-center min-h-screen relative overflow-hidden m-0 p-4">
+
+    <div class="absolute inset-0 z-0 opacity-20 bg-cover bg-center" style="background-image: url('https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?q=80&w=2070&auto=format&fit=crop');"></div>
+    <div class="absolute inset-0 z-0 bg-gradient-to-t from-[#0F172A] via-transparent to-[#0F172A]/50"></div>
+
+    <!-- Login Card -->
+    <div class="bg-white p-8 sm:p-10 rounded-2xl shadow-2xl z-10 w-full max-w-md relative">
+        <div class="text-center mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">SAFRAN</h1>
+            <p class="text-xs font-bold text-blue-600 uppercase tracking-widest mt-1 border-b-2 border-blue-600 inline-block pb-1">Warehouse Inventory System</p>
+            <p id="authSubtitle" class="text-xs text-slate-500 mt-2">Sign in with your Firebase Email &amp; Password</p>
+        </div>
+
+        <!-- Mode Tabs: Sign In / Create Account -->
+        <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-5 text-xs font-bold">
+            <button type="button" id="tabSignIn" class="py-2 rounded-lg bg-white text-slate-900 shadow-sm transition">
+                Sign In
+            </button>
+            <button type="button" id="tabSignUp" class="py-2 rounded-lg text-slate-500 hover:text-slate-800 transition">
+                Create Account
+            </button>
+        </div>
+
+        <form id="authForm" action="/login" method="POST" class="space-y-4">
+            <input type="hidden" id="nextInput" name="next" value="{{ next }}">
+
+            <div id="authErrorBox" class="{% if not error %}hidden {% endif %}bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium rounded-lg px-4 py-3">
+                {{ error or '' }}
+            </div>
+
+            <div id="authSuccessBox" class="hidden bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium rounded-lg px-4 py-3"></div>
+
+            <!-- Full Name (only for Create Account) -->
+            <div id="fullNameWrapper" class="hidden">
+                <label for="fullNameInput" class="block text-xs font-bold text-slate-600 mb-1">Full Name</label>
+                <div class="relative flex items-center">
+                    <i class="fa-regular fa-id-card absolute left-4 text-slate-400"></i>
+                    <input type="text" id="fullNameInput" placeholder="e.g. Haritsa Arbi M"
+                           class="w-full bg-slate-50 border border-slate-200 text-sm rounded-lg pl-10 pr-4 py-3 focus:outline-blue-600 focus:bg-white transition-all">
+                </div>
+            </div>
+
+            <!-- Email Input -->
+            <div>
+                <label for="emailInput" class="block text-xs font-bold text-slate-600 mb-1">Email</label>
+                <div class="relative flex items-center">
+                    <i class="fa-regular fa-envelope absolute left-4 text-slate-400"></i>
+                    <input type="email" id="emailInput" name="email" value="{{ email }}" placeholder="name@company.com" required autofocus
+                           class="w-full bg-slate-50 border border-slate-200 text-sm rounded-lg pl-10 pr-4 py-3 focus:outline-blue-600 focus:bg-white transition-all">
+                </div>
+            </div>
+
+            <!-- Password Input -->
+            <div>
+                <label for="password" class="block text-xs font-bold text-slate-600 mb-1">Password</label>
+                <div class="relative flex items-center">
+                    <i class="fa-solid fa-lock absolute left-4 text-slate-400"></i>
+                    <input type="password" id="password" name="password" placeholder="Enter your password" required minlength="6"
+                           class="w-full bg-slate-50 border border-slate-200 text-sm rounded-lg pl-10 pr-10 py-3 focus:outline-blue-600 focus:bg-white transition-all">
+                    <i id="togglePw" class="fa-regular fa-eye-slash absolute right-4 text-slate-400 cursor-pointer hover:text-slate-600"></i>
+                </div>
+            </div>
+
+            <!-- Remember Me & Forgot Password -->
+            <div id="signInExtras" class="flex items-center justify-between pt-1">
+                <label class="flex items-center gap-2 cursor-pointer group">
+                    <input type="checkbox" id="rememberMe" name="remember_me" value="true" class="w-4 h-4 text-blue-600 border-slate-300 rounded focus:ring-blue-500 cursor-pointer">
+                    <span class="text-xs font-medium text-slate-600 group-hover:text-slate-900">Remember me</span>
+                </label>
+                <button type="button" id="forgotPasswordBtn" class="text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors cursor-pointer">
+                    Forgot Password?
+                </button>
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" id="authSubmitBtn" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3.5 rounded-lg shadow-lg shadow-blue-700/30 transition-all text-sm mt-2 cursor-pointer">
+                Sign In
+            </button>
+        </form>
+    </div>
+
+    <!-- Footer Text -->
+    <div class="absolute bottom-4 z-10 text-center w-full">
+        <p class="text-[10px] text-slate-500 font-medium tracking-wider">2026 Safran Aerospace &mdash; Warehouse Management (Firebase Auth)</p>
+    </div>
+
+    <script id="firebaseConfigJson" type="application/json">{{ firebase_config | tojson }}</script>
+
+    <script>
+        const pw = document.getElementById('password');
+        const icon = document.getElementById('togglePw');
+        icon.addEventListener('click', () => {
+            const show = pw.type === 'password';
+            pw.type = show ? 'text' : 'password';
+            icon.className = (show ? 'fa-regular fa-eye' : 'fa-regular fa-eye-slash') + ' absolute right-4 text-slate-400 cursor-pointer hover:text-slate-600';
+        });
+    </script>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+        import {
+            getAuth,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword,
+            sendPasswordResetEmail,
+            updateProfile
+        } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+        const firebaseConfig = JSON.parse(document.getElementById('firebaseConfigJson').textContent);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+
+        let authMode = 'signin'; // 'signin' | 'signup'
+
+        const tabSignIn = document.getElementById('tabSignIn');
+        const tabSignUp = document.getElementById('tabSignUp');
+        const fullNameWrapper = document.getElementById('fullNameWrapper');
+        const fullNameInput = document.getElementById('fullNameInput');
+        const signInExtras = document.getElementById('signInExtras');
+        const authSubmitBtn = document.getElementById('authSubmitBtn');
+        const authSubtitle = document.getElementById('authSubtitle');
+        const errorBox = document.getElementById('authErrorBox');
+        const successBox = document.getElementById('authSuccessBox');
+        const emailInput = document.getElementById('emailInput');
+        const passwordInput = document.getElementById('password');
+        const rememberInput = document.getElementById('rememberMe');
+        const nextInput = document.getElementById('nextInput');
+
+        function showError(msg) {
+            successBox.classList.add('hidden');
+            errorBox.textContent = msg;
+            errorBox.classList.remove('hidden');
+        }
+
+        function showSuccess(msg) {
+            errorBox.classList.add('hidden');
+            successBox.textContent = msg;
+            successBox.classList.remove('hidden');
+        }
+
+        function mapFirebaseError(err) {
+            const code = (err && err.code) || '';
+            if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+                return 'Email atau password salah.';
+            }
+            if (code === 'auth/invalid-email') {
+                return 'Format email tidak valid.';
+            }
+            if (code === 'auth/email-already-in-use') {
+                return 'Email ini sudah terdaftar. Silakan Sign In.';
+            }
+            if (code === 'auth/weak-password') {
+                return 'Password minimal 6 karakter.';
+            }
+            if (code === 'auth/too-many-requests') {
+                return 'Terlalu banyak percobaan login. Coba lagi beberapa saat.';
+            }
+            return (err && err.message) ? err.message : 'Autentikasi Firebase gagal.';
+        }
+
+        function switchAuthMode(mode) {
+            authMode = mode;
+            errorBox.classList.add('hidden');
+            successBox.classList.add('hidden');
+
+            if (mode === 'signin') {
+                tabSignIn.className = 'py-2 rounded-lg bg-white text-slate-900 shadow-sm transition';
+                tabSignUp.className = 'py-2 rounded-lg text-slate-500 hover:text-slate-800 transition';
+                fullNameWrapper.classList.add('hidden');
+                fullNameInput.required = false;
+                signInExtras.classList.remove('hidden');
+                authSubmitBtn.textContent = 'Sign In';
+                authSubtitle.textContent = 'Sign in with your Firebase Email & Password';
+            } else {
+                tabSignUp.className = 'py-2 rounded-lg bg-white text-slate-900 shadow-sm transition';
+                tabSignIn.className = 'py-2 rounded-lg text-slate-500 hover:text-slate-800 transition';
+                fullNameWrapper.classList.remove('hidden');
+                fullNameInput.required = true;
+                signInExtras.classList.add('hidden');
+                authSubmitBtn.textContent = 'Create Account';
+                authSubtitle.textContent = 'Register a new warehouse user with Email & Password';
+            }
+        }
+
+        tabSignIn.addEventListener('click', () => switchAuthMode('signin'));
+        tabSignUp.addEventListener('click', () => switchAuthMode('signup'));
+
+        document.getElementById('forgotPasswordBtn').addEventListener('click', async () => {
+            const email = emailInput.value.trim();
+            if (!email) {
+                showError('Masukkan alamat email Anda terlebih dahulu untuk reset password.');
+                emailInput.focus();
+                return;
+            }
+            try {
+                await sendPasswordResetEmail(auth, email);
+                showSuccess(`Email reset password telah dikirim ke ${email}. Cek inbox/spam Anda.`);
+            } catch (err) {
+                showError(mapFirebaseError(err));
+            }
+        });
+
+        document.getElementById('authForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            errorBox.classList.add('hidden');
+            successBox.classList.add('hidden');
+
+            const email = emailInput.value.trim();
+            const password = passwordInput.value;
+            const fullName = fullNameInput.value.trim();
+
+            if (!email || !password) {
+                showError('Email dan password wajib diisi.');
+                return;
+            }
+
+            authSubmitBtn.disabled = true;
+            const origText = authSubmitBtn.textContent;
+            authSubmitBtn.textContent = 'Processing...';
+
+            try {
+                let cred;
+                if (authMode === 'signup') {
+                    cred = await createUserWithEmailAndPassword(auth, email, password);
+                    if (fullName) {
+                        await updateProfile(cred.user, { displayName: fullName });
+                    }
+                } else {
+                    cred = await signInWithEmailAndPassword(auth, email, password);
+                }
+
+                const idToken = await cred.user.getIdToken();
+                const res = await fetch('/auth/firebase-session', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        id_token: idToken,
+                        remember_me: Boolean(rememberInput.checked),
+                        next: nextInput.value || '/',
+                        full_name: fullName
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showError(data.detail || 'Gagal membuat sesi server.');
+                    return;
+                }
+                try { localStorage.removeItem('wms_user_profile'); } catch (_) {}
+                window.location.href = data.redirect || '/';
+            } catch (err) {
+                showError(mapFirebaseError(err));
+            } finally {
+                authSubmitBtn.disabled = false;
+                authSubmitBtn.textContent = origText;
+            }
+        });
+    </script>
+</body>
+</html>

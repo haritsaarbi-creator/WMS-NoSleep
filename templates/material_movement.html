@@ -1,0 +1,1099 @@
+{% extends "base.html" %}
+
+{% block title %}Material Movement - WMS Rack Optimizer{% endblock %}
+
+{% block content %}
+<div class="space-y-5 max-w-7xl">
+  <!-- ================= VIEW 1: MAIN MATERIAL MOVEMENT PAGE ================= -->
+  <div id="mainMovementView" class="space-y-5 max-w-6xl">
+    <!-- Page Header -->
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">Material Movement</h1>
+      <p class="text-sm text-slate-500 mt-0.5">
+        Store material boxes into storage racks (Put-Away) or pick them out from racks (Picking).
+      </p>
+    </div>
+
+    <!-- Main Mode Selector Buttons: Put-Away & Picking -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <button
+        id="btnModePutAway"
+        type="button"
+        onclick="switchMode('putaway')"
+        class="flex items-center gap-3.5 px-5 py-4 rounded-2xl text-left transition-all shadow-sm bg-[#21B573] text-white border border-[#21B573]"
+      >
+        <div id="iconBoxPutAway" class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+          <i id="faPutAway" class="fa-solid fa-box-open text-lg text-white"></i>
+        </div>
+        <div>
+          <div class="font-bold text-sm leading-tight">Put-Away</div>
+          <div id="subTextPutAway" class="text-xs text-emerald-950/80 font-medium mt-0.5">
+            Store box into storage rack
+          </div>
+        </div>
+      </button>
+
+      <button
+        id="btnModePicking"
+        type="button"
+        onclick="switchMode('picking')"
+        class="flex items-center gap-3.5 px-5 py-4 rounded-2xl text-left transition-all shadow-sm bg-white text-slate-700 border border-slate-200 hover:border-slate-300"
+      >
+        <div id="iconBoxPicking" class="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
+          <i id="faPicking" class="fa-solid fa-barcode text-lg text-slate-500"></i>
+        </div>
+        <div>
+          <div class="font-bold text-sm leading-tight">Picking</div>
+          <div id="subTextPicking" class="text-xs text-slate-400 mt-0.5">
+            Pick box from storage rack
+          </div>
+        </div>
+      </button>
+    </div>
+
+    <!-- MANUAL DATA INPUT (WITH MATERIAL NAME, WITHOUT BATCH NUMBER) -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900">Material Data Input</h2>
+        <p id="inputSectionSubtitle" class="text-xs text-slate-500 mt-0.5">
+          Enter material details first, then select a Put-Away method below.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label for="materialCode" class="block text-xs font-semibold text-slate-600 mb-1.5">
+            Material Code
+          </label>
+          <input
+            id="materialCode"
+            name="material_code"
+            type="text"
+            value="M-07"
+            placeholder="Example: M-07"
+            required
+            class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 font-mono"
+          />
+        </div>
+
+        <div>
+          <label for="materialName" class="block text-xs font-semibold text-slate-600 mb-1.5">
+            Material Name
+          </label>
+          <input
+            id="materialName"
+            name="material_name"
+            type="text"
+            value="Chemical Degreaser"
+            placeholder="Example: Chemical Degreaser"
+            required
+            class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+          />
+        </div>
+
+        <div>
+          <label for="quantity" class="block text-xs font-semibold text-slate-600 mb-1.5">
+            Quantity
+          </label>
+          <input
+            id="quantity"
+            name="quantity"
+            type="number"
+            min="1"
+            value="100"
+            placeholder="100"
+            required
+            class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 font-mono"
+          />
+        </div>
+      </div>
+
+      <!-- TWO PUT-AWAY METHOD BUTTONS -->
+      <div id="putAwayMethodButtons" class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+        <button
+          id="btnChooseManualPutAway"
+          type="button"
+          onclick="openManualRackView()"
+          class="py-3.5 px-4 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold tracking-wide inline-flex items-center justify-center gap-2 transition shadow-sm"
+        >
+          <i class="fa-solid fa-table-cells text-emerald-400"></i>
+          <span>Manual Put-Away</span>
+        </button>
+
+        <button
+          id="btnChooseSmartPutAway"
+          type="button"
+          onclick="startSmartPutAway()"
+          class="py-3.5 px-4 rounded-xl bg-[#6C5CE7] hover:bg-indigo-600 text-white text-xs font-bold tracking-wide inline-flex items-center justify-center gap-2 transition shadow-sm"
+        >
+          <i class="fa-solid fa-wand-magic-sparkles text-amber-200"></i>
+          <span>Smart Put-Away</span>
+        </button>
+      </div>
+
+      <!-- FIND SLOT LOCATION BUTTON (SHOWN WHEN PICKING MODE IS SELECTED) -->
+      <div id="pickingActionWrapper" class="hidden pt-2">
+        <button
+          type="button"
+          onclick="findPickingSlotLocation()"
+          class="w-full py-3.5 px-4 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold tracking-wide inline-flex items-center justify-center gap-2 transition shadow-sm"
+        >
+          <i class="fa-solid fa-magnifying-glass text-sky-400"></i>
+          <span>Find Slot Location</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ERROR ALERT BANNER (CAPACITY EXCEEDED / INSUFFICIENT STOCK) -->
+    <section
+      id="mainErrorBanner"
+      class="hidden bg-rose-50 border border-rose-300 rounded-2xl p-5 flex items-start justify-between gap-3.5 shadow-sm"
+    >
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+          <i class="fa-solid fa-circle-exclamation text-base"></i>
+        </div>
+        <div>
+          <p id="mainErrorTitle" class="text-xs font-extrabold uppercase tracking-wider text-rose-700">
+            VALIDATION ERROR
+          </p>
+          <p id="mainErrorText" class="text-xs font-medium text-rose-900 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onclick="hideMainErrorBanner()"
+        class="text-rose-500 hover:text-rose-700 text-xs font-bold px-2 py-1 rounded-lg transition"
+        aria-label="Dismiss error"
+      >
+        <i class="fa-solid fa-xmark text-sm"></i>
+      </button>
+    </section>
+
+    <!-- SMART PUT-AWAY SLOT RECOMMENDATION CARD -->
+    <section
+      id="smartPutAwayCard"
+      class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5"
+    >
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-wider text-[#5B5CE6]">
+          SLOT RECOMMENDATION &middot; SMART PUT-AWAY
+        </p>
+        <h3 id="slotRecommendationCode" class="text-3xl font-extrabold text-slate-900 tracking-wide font-mono mt-1.5">
+          RA-B03-L02
+        </h3>
+        <div class="flex flex-wrap items-center gap-2 mt-3">
+          <span id="slotZoneBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">
+            Golden zone
+          </span>
+          <span id="slotCapacityBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">
+            Sufficient capacity (100 / 2400 kg)
+          </span>
+          <span id="slotClassBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">
+            Class A zone
+          </span>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onclick="openScanModal('SMART_PUTAWAY')"
+        class="w-full py-3.5 rounded-xl bg-[#6C5CE7] hover:bg-indigo-600 text-white text-xs font-bold tracking-wide transition shadow-sm"
+      >
+        Use recommended slot
+      </button>
+    </section>
+
+    <!-- PICKING LOCATED SLOT CARD (APPEARS AFTER CLICKING "FIND SLOT LOCATION") -->
+    <section
+      id="pickingSlotCard"
+      class="hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5"
+    >
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+          MATERIAL SLOT LOCATION &middot; PICKING
+        </p>
+        <h3 id="pickingSlotCode" class="text-3xl font-extrabold text-slate-900 tracking-wide font-mono mt-1.5">
+          RA-B03-L02
+        </h3>
+        <div class="flex flex-wrap items-center gap-2 mt-3">
+          <span id="pickingRackBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
+            Rack A
+          </span>
+          <span id="pickingStockBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
+            Available stock (1900 pcs)
+          </span>
+          <span id="pickingEntryBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
+            Entry 2026-08-18
+          </span>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onclick="openScanModal('PICKING')"
+        class="w-full py-3.5 px-4 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold tracking-wide inline-flex items-center justify-center gap-2 transition shadow-sm"
+      >
+        <i class="fa-solid fa-barcode"></i>
+        <span>Scan Rack Location for Picking</span>
+      </button>
+    </section>
+
+    <!-- LAST TRANSACTION CONFIRMATION BANNER -->
+    <section
+      id="lastSavedBanner"
+      class="hidden bg-[#F2FBF7] border border-emerald-400 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3"
+    >
+      <div>
+        <p id="lastSavedHeading" class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+          SUCCESSFULLY SAVED TO STORAGE RACK
+        </p>
+        <p id="lastSavedText" class="text-sm font-bold text-slate-900 mt-1"></p>
+      </div>
+      <a
+        href="/rack-detail"
+        class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+      >
+        View in Rack Detail &rarr;
+      </a>
+    </section>
+  </div>
+
+  <!-- ================= VIEW 2: MANUAL PUT-AWAY (INTERACTIVE RACK) ================= -->
+  <div id="manualRackSelectionView" class="hidden space-y-5">
+    <!-- Header Bar + Rack A / Rack B / Rack C / Rack D Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <button
+          type="button"
+          onclick="backToMainMovementView()"
+          class="h-9 px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold inline-flex items-center gap-2 transition"
+        >
+          <i class="fa-solid fa-arrow-left"></i>
+          <span>Back</span>
+        </button>
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900">Manual Put-Away &mdash; Select Rack Slot</h1>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Material to be stored:
+            <span id="manualBannerSummary" class="font-bold font-mono text-slate-800">M-07 &middot; Chemical Degreaser &middot; 100 pcs</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Rack A / Rack B / Rack C / Rack D Selector Tabs -->
+      <div class="inline-flex items-center bg-slate-200/80 p-1 rounded-xl border border-slate-200">
+        <button
+          type="button"
+          data-rack-tab="Rack A"
+          onclick="switchRackTab('Rack A')"
+          class="rack-tab-btn px-4 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition"
+        >
+          Rack A
+        </button>
+        <button
+          type="button"
+          data-rack-tab="Rack B"
+          onclick="switchRackTab('Rack B')"
+          class="rack-tab-btn px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
+        >
+          Rack B
+        </button>
+        <button
+          type="button"
+          data-rack-tab="Rack C"
+          onclick="switchRackTab('Rack C')"
+          class="rack-tab-btn px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
+        >
+          Rack C
+        </button>
+        <button
+          type="button"
+          data-rack-tab="Rack D"
+          onclick="switchRackTab('Rack D')"
+          class="rack-tab-btn px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
+        >
+          Rack D
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Grid: Left = Front-View Rack, Right = Selected Position (Appears when a slot is clicked) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Front-View Rack Card -->
+      <div id="rackBoardContainer" class="lg:col-span-12 bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5 transition-all">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="frontViewRackTitle" class="text-base font-bold text-slate-900">Front-View Rack A</h2>
+          <span class="px-3 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold">
+            8 Bays &times; 7 Levels (56 Slots)
+          </span>
+        </div>
+
+        <!-- Quick Scan Slot Barcode (EZCODE 1D Cable) -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700 inline-flex items-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-barcode text-emerald-600"></i>
+            <span>EZCODE 1D Quick Select:</span>
+          </span>
+          <input
+            id="manualQuickScanInput"
+            type="text"
+            autocomplete="off"
+            placeholder="Scan any of 224 slot barcodes (e.g. RC-B04-L02) + Enter/Tab..."
+            class="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 font-mono font-bold text-slate-900"
+          />
+        </div>
+
+        <!-- Interactive Slot Grid (Level 07 Top -> Level 01 Bottom) -->
+        <div class="bg-slate-100/80 border border-slate-200/70 rounded-2xl p-4 overflow-x-auto">
+          <div id="rackSlotsGrid" class="grid grid-cols-8 gap-2.5 min-w-[680px]"></div>
+        </div>
+
+        <!-- Capacity Color Legend -->
+        <div class="flex flex-wrap items-center justify-center gap-6 text-xs text-slate-600 pt-1">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-[#10B981]"></span>
+            <span>Empty</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-[#F59E0B]"></span>
+            <span>Near Capacity</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-[#F43F5E]"></span>
+            <span>Full</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- SELECTED POSITION Panel (WITHOUT BATCH NUMBER) -->
+      <aside
+        id="selectedPositionPanel"
+        class="hidden lg:col-span-4 bg-white border-t-4 border-t-[#0F172A] border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5"
+      >
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            SELECTED POSITION
+          </p>
+          <h3 id="spSlotCode" class="text-2xl font-extrabold text-slate-900 font-mono mt-1">
+            -
+          </h3>
+        </div>
+
+        <div class="space-y-4 text-xs">
+          <div>
+            <p class="text-slate-400 font-medium">Stored Material</p>
+            <p id="spMaterialInfo" class="text-sm font-bold text-slate-900 mt-0.5">-</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <p class="text-slate-400 font-medium">Quantity / Weight</p>
+              <p id="spCurrentQty" class="text-sm font-bold text-slate-900 mt-0.5">0 kg</p>
+            </div>
+            <div>
+              <p class="text-slate-400 font-medium">Entry Date</p>
+              <p id="spEntryDate" class="text-sm font-bold text-slate-900 mt-0.5">-</p>
+            </div>
+          </div>
+
+          <div id="spMultiItemWrapper" class="hidden space-y-1.5">
+            <p class="text-slate-400 font-medium">All Stored Materials in Slot</p>
+            <div id="spItemList" class="space-y-1.5"></div>
+          </div>
+
+          <!-- Remaining Capacity & Progress Bar -->
+          <div class="pt-1 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400 font-medium">Remaining Capacity</span>
+              <span id="spCapacityText" class="font-bold text-slate-900">2400 kg / 2400 kg max</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+              <div id="spCapacityBar" class="h-full rounded-full bg-[#10B981] transition-all" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inline Capacity Error Box inside Selected Position Panel -->
+        <div
+          id="manualSlotErrorBox"
+          class="hidden bg-rose-50 border border-rose-300 rounded-xl p-3 text-xs text-rose-800 space-y-1"
+        >
+          <p class="font-bold text-rose-700 flex items-center gap-1.5">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span>Capacity Limit Exceeded</span>
+          </p>
+          <p id="manualSlotErrorText" class="leading-relaxed"></p>
+        </div>
+
+        <!-- Cancel & Use Slot Buttons -->
+        <div class="grid grid-cols-2 gap-3 pt-2">
+          <button
+            type="button"
+            onclick="clearSelectedSlot()"
+            class="py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
+          >
+            Cancel
+          </button>
+          <button
+            id="btnUseSelectedSlot"
+            type="button"
+            onclick="confirmManualSlotPlacement()"
+            class="py-3 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold transition shadow-sm"
+          >
+            Use Slot
+          </button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- ================= BARCODE SCAN POP-UP (WITHOUT BATCH NUMBER) ================= -->
+<div
+  id="scanLocationModal"
+  class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+>
+  <div class="bg-white border border-slate-200 rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-5">
+    <div class="flex items-start gap-3.5">
+      <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+        <i class="fa-solid fa-barcode text-xl"></i>
+      </div>
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="text-base font-bold text-slate-900">Please scan first</h3>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-emerald-400">
+            EZCODE 1D Cable &middot; Code 128
+          </span>
+        </div>
+        <p id="modalInstructionText" class="text-xs text-slate-500 mt-1 leading-relaxed">
+          Point the EZCODE 1D Cable barcode scanner at the target rack location label to store the material into the rack.
+        </p>
+      </div>
+    </div>
+
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-1.5">
+      <div class="flex justify-between">
+        <span class="text-slate-500">Material Code:</span>
+        <span id="modalSummaryMaterial" class="font-bold font-mono text-slate-900">-</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-500">Material Name:</span>
+        <span id="modalSummaryMaterialName" class="font-bold text-slate-900">-</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-500">Quantity:</span>
+        <span id="modalSummaryQty" class="font-bold text-slate-900">-</span>
+      </div>
+      <div id="modalTargetRow" class="flex justify-between">
+        <span class="text-slate-500">Target Rack Location:</span>
+        <span id="modalTargetLocation" class="font-bold font-mono text-indigo-600">-</span>
+      </div>
+    </div>
+
+    <div>
+      <label for="rackBarcodeInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+        Scan Rack Location Barcode (example: <span class="font-mono">RA-B03-L02</span>)
+      </label>
+      <input
+        id="rackBarcodeInput"
+        type="text"
+        placeholder="Waiting for rack barcode scan..."
+        autocomplete="off"
+        class="w-full px-3.5 py-3 text-sm rounded-xl border-2 border-emerald-500 bg-emerald-50/40 focus:bg-white focus:outline-none font-mono font-bold text-slate-900"
+      />
+      <p id="modalErrorMsg" class="hidden text-xs font-semibold text-rose-600 mt-1.5"></p>
+    </div>
+
+    <div class="pt-1">
+      <button
+        type="button"
+        onclick="closeScanModal()"
+        class="w-full py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition"
+      >
+        Cancel
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Notification -->
+<div id="toastBox" class="fixed bottom-5 right-5 hidden bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg z-50 max-w-md"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const KNOWN_MATERIAL_NAMES = {
+    'M-01': 'Fastener Bolt Set',
+    'M-02': 'Hydraulic Seal Kit',
+    'M-03': 'Aluminum Bracket',
+    'M-07': 'Chemical Degreaser'
+  };
+
+  let currentMode = 'putaway';       // 'putaway' | 'picking'
+  let activeSubMethod = '';          // 'MANUAL_PUTAWAY' | 'SMART_PUTAWAY' | 'PICKING'
+  let recommendedSlot = 'RA-B03-L02';
+  let locatedPickingSlot = '';
+  let isProcessingScan = false;
+
+  // State for Manual Put-Away view (Interactive Rack)
+  let currentRackTab = 'Rack A';
+  let rackSlotsCache = {};
+  let selectedSlotCode = null;
+
+  function showMainErrorBanner(title, message) {
+    const banner = document.getElementById('mainErrorBanner');
+    document.getElementById('mainErrorTitle').textContent = title;
+    document.getElementById('mainErrorText').textContent = message;
+    banner.classList.remove('hidden');
+  }
+
+  function hideMainErrorBanner() {
+    document.getElementById('mainErrorBanner').classList.add('hidden');
+  }
+
+  function switchMode(mode) {
+    currentMode = mode;
+    hideMainErrorBanner();
+
+    const btnPutAway = document.getElementById('btnModePutAway');
+    const iconBoxPutAway = document.getElementById('iconBoxPutAway');
+    const faPutAway = document.getElementById('faPutAway');
+    const subTextPutAway = document.getElementById('subTextPutAway');
+
+    const btnPicking = document.getElementById('btnModePicking');
+    const iconBoxPicking = document.getElementById('iconBoxPicking');
+    const faPicking = document.getElementById('faPicking');
+    const subTextPicking = document.getElementById('subTextPicking');
+
+    const inputSubtitle = document.getElementById('inputSectionSubtitle');
+    const putAwayMethodButtons = document.getElementById('putAwayMethodButtons');
+    const pickingActionWrapper = document.getElementById('pickingActionWrapper');
+    const smartPutAwayCard = document.getElementById('smartPutAwayCard');
+    const pickingSlotCard = document.getElementById('pickingSlotCard');
+
+    if (mode === 'putaway') {
+      btnPutAway.className = 'flex items-center gap-3.5 px-5 py-4 rounded-2xl text-left transition-all shadow-sm bg-[#21B573] text-white border border-[#21B573]';
+      iconBoxPutAway.className = 'w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0';
+      faPutAway.className = 'fa-solid fa-box-open text-lg text-white';
+      subTextPutAway.className = 'text-xs text-emerald-950/80 font-medium mt-0.5';
+
+      btnPicking.className = 'flex items-center gap-3.5 px-5 py-4 rounded-2xl text-left transition-all shadow-sm bg-white text-slate-700 border border-slate-200 hover:border-slate-300';
+      iconBoxPicking.className = 'w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center shrink-0';
+      faPicking.className = 'fa-solid fa-barcode text-lg text-slate-500';
+      subTextPicking.className = 'text-xs text-slate-400 mt-0.5';
+
+      inputSubtitle.textContent = 'Enter material details first, then select a Put-Away method below.';
+      putAwayMethodButtons.classList.remove('hidden');
+      pickingActionWrapper.classList.add('hidden');
+      pickingSlotCard.classList.add('hidden');
+    } else {
+      btnPutAway.className = 'flex items-center gap-3.5 px-5 py-4 rounded-2xl text-left transition-all shadow-sm bg-white text-slate-700 border border-slate-200 hover:border-slate-300';
+      iconBoxPutAway.className = 'w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center shrink-0';
+      faPutAway.className = 'fa-solid fa-box-open text-lg text-slate-500';
+      subTextPutAway.className = 'text-xs text-slate-400 mt-0.5';
+
+      btnPicking.className = 'flex items-center gap-3.5 px-5 py-4 rounded-2xl text-left transition-all shadow-sm bg-[#2563EB] text-white border border-[#2563EB]';
+      iconBoxPicking.className = 'w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0';
+      faPicking.className = 'fa-solid fa-barcode text-lg text-white';
+      subTextPicking.className = 'text-xs text-blue-100 font-medium mt-0.5';
+
+      inputSubtitle.textContent = 'Enter material details first, then locate the material slot below.';
+      putAwayMethodButtons.classList.add('hidden');
+      pickingActionWrapper.classList.remove('hidden');
+      smartPutAwayCard.classList.add('hidden');
+    }
+  }
+
+  function getValidatedManualData() {
+    const mat = document.getElementById('materialCode').value.trim().toUpperCase();
+    const rawMatName = document.getElementById('materialName').value.trim();
+    const matName = rawMatName || KNOWN_MATERIAL_NAMES[mat] || 'Warehouse Material';
+    const qty = parseInt(document.getElementById('quantity').value, 10) || 0;
+
+    if (!mat || !matName || qty <= 0) {
+      const msg = 'Please complete Material Code, Material Name, and Quantity (greater than 0) first.';
+      showMainErrorBanner('INCOMPLETE INPUT DATA', msg);
+      showToast(msg, 'error');
+      return null;
+    }
+
+    if (!rawMatName) {
+      document.getElementById('materialName').value = matName;
+    }
+    KNOWN_MATERIAL_NAMES[mat] = matName;
+
+    hideMainErrorBanner();
+    return { material_code: mat, material_name: matName, quantity: qty };
+  }
+
+  /* ==================== FLOW 1: MANUAL PUT-AWAY (INTERACTIVE RACK) ==================== */
+  async function openManualRackView() {
+    const manual = getValidatedManualData();
+    if (!manual) return;
+
+    document.getElementById('smartPutAwayCard').classList.add('hidden');
+    document.getElementById('mainMovementView').classList.add('hidden');
+    document.getElementById('manualRackSelectionView').classList.remove('hidden');
+
+    document.getElementById('manualBannerSummary').textContent =
+      `${manual.material_code} · ${manual.material_name} · ${manual.quantity} pcs`;
+
+    clearSelectedSlot();
+    await loadRackSlots(currentRackTab);
+  }
+
+  function backToMainMovementView() {
+    clearSelectedSlot();
+    document.getElementById('manualRackSelectionView').classList.add('hidden');
+    document.getElementById('mainMovementView').classList.remove('hidden');
+  }
+
+  async function switchRackTab(rackName) {
+    currentRackTab = rackName;
+    document.getElementById('frontViewRackTitle').textContent = `Front-View ${rackName}`;
+
+    document.querySelectorAll('.rack-tab-btn').forEach((btn) => {
+      if (btn.dataset.rackTab === rackName) {
+        btn.className = 'rack-tab-btn px-4 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition';
+      } else {
+        btn.className = 'rack-tab-btn px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      }
+    });
+
+    clearSelectedSlot();
+    await loadRackSlots(rackName);
+  }
+
+  async function loadRackSlots(rackName) {
+    try {
+      const res = await fetch(`/api/material-movement/racks?rack=${encodeURIComponent(rackName)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      rackSlotsCache = {};
+      (data.slots || []).forEach((slot) => {
+        rackSlotsCache[slot.slot_code] = slot;
+      });
+      renderRackGrid(data.slots || []);
+    } catch (err) {
+      showToast('Failed to load rack slot data.', 'error');
+    }
+  }
+
+  function parseSlotCoordinates(slotCode) {
+    const match = (slotCode || '').match(/^[A-Z]+-B(\d+)-L(\d+)$/);
+    if (!match) return { bay: 0, level: 0 };
+    return {
+      bay: parseInt(match[1], 10),
+      level: parseInt(match[2], 10),
+    };
+  }
+
+  function renderRackGrid(slots) {
+    const grid = document.getElementById('rackSlotsGrid');
+    grid.innerHTML = '';
+
+    const sortedSlots = [...slots].sort((a, b) => {
+      const coordA = parseSlotCoordinates(a.slot_code);
+      const coordB = parseSlotCoordinates(b.slot_code);
+      if (coordB.level !== coordA.level) return coordB.level - coordA.level;
+      return coordA.bay - coordB.bay;
+    });
+
+    sortedSlots.forEach((slot) => {
+      const isSelected = selectedSlotCode === slot.slot_code;
+      let bgClass = 'bg-[#10B981] hover:bg-emerald-600';
+      if (slot.status === 'FULL') {
+        bgClass = 'bg-[#F43F5E] hover:bg-rose-600';
+      } else if (slot.status === 'NEAR_CAPACITY') {
+        bgClass = 'bg-[#F59E0B] hover:bg-amber-600';
+      }
+
+      const ringClass = isSelected ? 'ring-4 ring-[#0F172A] scale-[1.02]' : '';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `${bgClass} ${ringClass} text-white font-mono font-bold text-[11px] py-3 px-1.5 rounded-xl shadow-sm transition-all text-center tracking-tight cursor-pointer`;
+      btn.textContent = slot.slot_code;
+      btn.onclick = () => selectRackSlot(slot.slot_code);
+      grid.appendChild(btn);
+    });
+  }
+
+  function selectRackSlot(slotCode) {
+    const slot = rackSlotsCache[slotCode];
+    if (!slot) return;
+
+    selectedSlotCode = slotCode;
+    document.getElementById('manualSlotErrorBox').classList.add('hidden');
+
+    const board = document.getElementById('rackBoardContainer');
+    const panel = document.getElementById('selectedPositionPanel');
+    board.classList.remove('lg:col-span-12');
+    board.classList.add('lg:col-span-8');
+    panel.classList.remove('hidden');
+
+    document.getElementById('spSlotCode').textContent = slot.slot_code;
+
+    const multiWrapper = document.getElementById('spMultiItemWrapper');
+    const itemList = document.getElementById('spItemList');
+
+    if (slot.items && slot.items.length > 0) {
+      const latest = slot.items[slot.items.length - 1];
+      const matName = latest.material_name ? ` (${latest.material_name})` : '';
+      document.getElementById('spMaterialInfo').textContent = `${latest.material_code}${matName}`;
+      document.getElementById('spCurrentQty').textContent = `${slot.used_kg} kg (${latest.quantity} pcs)`;
+      document.getElementById('spEntryDate').textContent = latest.entry_date || '-';
+
+      if (slot.items.length > 1) {
+        multiWrapper.classList.remove('hidden');
+        itemList.innerHTML = slot.items
+          .map(
+            (it) => `
+              <div class="flex items-center justify-between bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1.5 text-[11px]">
+                <span class="font-mono font-bold text-slate-800">${it.material_code}${it.material_name ? ' · ' + it.material_name : ''}</span>
+                <span class="font-semibold text-slate-600">${it.quantity} pcs</span>
+              </div>
+            `
+          )
+          .join('');
+      } else {
+        multiWrapper.classList.add('hidden');
+      }
+    } else {
+      document.getElementById('spMaterialInfo').textContent = 'Empty (No material stored)';
+      document.getElementById('spCurrentQty').textContent = '0 kg';
+      document.getElementById('spEntryDate').textContent = '-';
+      multiWrapper.classList.add('hidden');
+    }
+
+    const remainingKg = Math.max(0, slot.max_kg - slot.used_kg);
+    const pct = Math.min(100, Math.round((slot.used_kg / slot.max_kg) * 100));
+    document.getElementById('spCapacityText').textContent = `${remainingKg} kg / ${slot.max_kg} kg max`;
+
+    const bar = document.getElementById('spCapacityBar');
+    bar.style.width = `${pct}%`;
+    if (slot.status === 'FULL') {
+      bar.className = 'h-full rounded-full bg-[#F43F5E] transition-all';
+    } else if (slot.status === 'NEAR_CAPACITY') {
+      bar.className = 'h-full rounded-full bg-[#F59E0B] transition-all';
+    } else {
+      bar.className = 'h-full rounded-full bg-[#10B981] transition-all';
+    }
+
+    renderRackGrid(Object.values(rackSlotsCache));
+  }
+
+  function clearSelectedSlot() {
+    selectedSlotCode = null;
+    document.getElementById('manualSlotErrorBox').classList.add('hidden');
+    const board = document.getElementById('rackBoardContainer');
+    const panel = document.getElementById('selectedPositionPanel');
+    panel.classList.add('hidden');
+    board.classList.remove('lg:col-span-8');
+    board.classList.add('lg:col-span-12');
+
+    if (Object.keys(rackSlotsCache).length > 0) {
+      renderRackGrid(Object.values(rackSlotsCache));
+    }
+  }
+
+  function confirmManualSlotPlacement() {
+    if (!selectedSlotCode) {
+      showToast('Please select a rack slot first.', 'error');
+      return;
+    }
+
+    const manual = getValidatedManualData();
+    if (!manual) return;
+
+    const slot = rackSlotsCache[selectedSlotCode];
+    if (slot) {
+      const remainingKg = Math.max(0, slot.max_kg - slot.used_kg);
+      if (manual.quantity > remainingKg) {
+        const errMsg = `Cannot store ${manual.quantity} kg in slot ${slot.slot_code}. Remaining capacity is ${remainingKg} kg (Max: ${slot.max_kg} kg). Please reduce the quantity or select another slot.`;
+        document.getElementById('manualSlotErrorText').textContent = errMsg;
+        document.getElementById('manualSlotErrorBox').classList.remove('hidden');
+        showToast(`Capacity Limit Exceeded: Remaining capacity in ${slot.slot_code} is ${remainingKg} kg.`, 'error');
+        return;
+      }
+    }
+
+    document.getElementById('manualSlotErrorBox').classList.add('hidden');
+    openScanModal('MANUAL_PUTAWAY');
+  }
+
+  /* ==================== FLOW 2: SMART PUT-AWAY (RECOMMENDATION + SCAN) ==================== */
+  async function startSmartPutAway() {
+    const manual = getValidatedManualData();
+    if (!manual) return;
+
+    const smartCard = document.getElementById('smartPutAwayCard');
+    try {
+      const res = await fetch(
+        `/api/material-movement/recommendation?material_code=${encodeURIComponent(manual.material_code)}&material_name=${encodeURIComponent(manual.material_name)}&quantity=${manual.quantity}`
+      );
+      const data = await res.json();
+      if (res.ok) {
+        hideMainErrorBanner();
+        recommendedSlot = data.recommended_slot;
+        if (data.material_name) {
+          document.getElementById('materialName').value = data.material_name;
+        }
+        document.getElementById('slotRecommendationCode').textContent = data.recommended_slot;
+        document.getElementById('slotZoneBadge').textContent = data.zone_label;
+        document.getElementById('slotCapacityBadge').textContent = data.capacity_label;
+        document.getElementById('slotClassBadge').textContent = data.zone_class;
+        smartCard.classList.remove('hidden');
+      } else {
+        smartCard.classList.add('hidden');
+        const detail = data.detail || 'Capacity Limit Exceeded: No rack slot can accommodate this quantity.';
+        showMainErrorBanner('CAPACITY LIMIT EXCEEDED', detail);
+        showToast(detail, 'error');
+      }
+    } catch (err) {
+      smartCard.classList.add('hidden');
+      showToast('Failed to connect to the server.', 'error');
+    }
+  }
+
+  /* ==================== FLOW 3: PICKING (FIND SLOT LOCATION -> SCAN POP-UP) ==================== */
+  async function findPickingSlotLocation() {
+    const manual = getValidatedManualData();
+    if (!manual) return;
+
+    const pickingSlotCard = document.getElementById('pickingSlotCard');
+    try {
+      const url = `/api/material-movement/locate-picking?material_code=${encodeURIComponent(manual.material_code)}&material_name=${encodeURIComponent(manual.material_name)}&quantity=${manual.quantity}`;
+      const res = await fetch(url);
+      const data = await res.json();
+
+      if (res.ok) {
+        hideMainErrorBanner();
+        locatedPickingSlot = data.located_slot;
+        if (data.material_name) {
+          document.getElementById('materialName').value = data.material_name;
+        }
+        document.getElementById('pickingSlotCode').textContent = data.located_slot;
+        document.getElementById('pickingRackBadge').textContent = data.rack_label;
+        document.getElementById('pickingStockBadge').textContent = data.stock_label;
+        document.getElementById('pickingEntryBadge').textContent = data.entry_label;
+        pickingSlotCard.classList.remove('hidden');
+      } else {
+        locatedPickingSlot = '';
+        pickingSlotCard.classList.add('hidden');
+        const detail = data.detail || 'Material slot location not found.';
+        const title = res.status === 400 ? 'INSUFFICIENT STOCK FOR PICKING' : 'MATERIAL NOT FOUND IN RACK';
+        showMainErrorBanner(title, detail);
+        showToast(detail, 'error');
+      }
+    } catch (err) {
+      pickingSlotCard.classList.add('hidden');
+      showToast('Failed to connect to the server.', 'error');
+    }
+  }
+
+  function openScanModal(method) {
+    const manual = getValidatedManualData();
+    if (!manual) return;
+
+    activeSubMethod = method;
+    const modal = document.getElementById('scanLocationModal');
+    const scanInput = document.getElementById('rackBarcodeInput');
+    const errorEl = document.getElementById('modalErrorMsg');
+    const targetRow = document.getElementById('modalTargetRow');
+
+    document.getElementById('modalSummaryMaterial').textContent = manual.material_code;
+    document.getElementById('modalSummaryMaterialName').textContent = manual.material_name;
+    document.getElementById('modalSummaryQty').textContent = `${manual.quantity} pcs`;
+
+    if (method === 'SMART_PUTAWAY') {
+      targetRow.classList.remove('hidden');
+      document.getElementById('modalTargetLocation').textContent = recommendedSlot;
+      document.getElementById('modalInstructionText').textContent =
+        `Please scan the recommended rack location barcode (${recommendedSlot}) to store the material in the rack.`;
+    } else if (method === 'MANUAL_PUTAWAY') {
+      targetRow.classList.remove('hidden');
+      document.getElementById('modalTargetLocation').textContent = selectedSlotCode;
+      document.getElementById('modalInstructionText').textContent =
+        `Please scan the selected rack location barcode (${selectedSlotCode}) to store the material in the rack.`;
+    } else {
+      targetRow.classList.remove('hidden');
+      document.getElementById('modalTargetLocation').textContent = locatedPickingSlot;
+      document.getElementById('modalInstructionText').textContent =
+        `Please scan the located rack barcode (${locatedPickingSlot}) to pick the material from the rack.`;
+    }
+
+    errorEl.classList.add('hidden');
+    errorEl.textContent = '';
+    scanInput.value = '';
+    modal.classList.remove('hidden');
+
+    setTimeout(() => scanInput.focus(), 50);
+  }
+
+  function closeScanModal() {
+    document.getElementById('scanLocationModal').classList.add('hidden');
+    document.getElementById('rackBarcodeInput').value = '';
+  }
+
+  async function processScannedRackBarcode(scannedLocation) {
+    if (isProcessingScan) return;
+    const manual = getValidatedManualData();
+    if (!manual) return;
+
+    const locationCode = (scannedLocation || '').replace(/[\x00-\x1f\x7f]+/g, '').trim().toUpperCase();
+    const errorEl = document.getElementById('modalErrorMsg');
+    if (!locationCode) return;
+
+    if (activeSubMethod === 'SMART_PUTAWAY' && locationCode !== recommendedSlot) {
+      errorEl.textContent = `Scanned rack barcode "${locationCode}" does not match the recommended slot (${recommendedSlot}). Please scan the correct rack barcode or click Cancel.`;
+      errorEl.classList.remove('hidden');
+      const scanInput = document.getElementById('rackBarcodeInput');
+      scanInput.value = '';
+      scanInput.focus();
+      return;
+    }
+
+    if (activeSubMethod === 'MANUAL_PUTAWAY' && locationCode !== selectedSlotCode) {
+      errorEl.textContent = `Scanned rack barcode "${locationCode}" does not match the selected slot (${selectedSlotCode}). Please scan the correct rack barcode or click Cancel.`;
+      errorEl.classList.remove('hidden');
+      const scanInput = document.getElementById('rackBarcodeInput');
+      scanInput.value = '';
+      scanInput.focus();
+      return;
+    }
+
+    if (activeSubMethod === 'PICKING' && locationCode !== locatedPickingSlot) {
+      errorEl.textContent = `Scanned rack barcode "${locationCode}" does not match the located slot (${locatedPickingSlot}). Please scan the correct rack barcode or click Cancel.`;
+      errorEl.classList.remove('hidden');
+      const scanInput = document.getElementById('rackBarcodeInput');
+      scanInput.value = '';
+      scanInput.focus();
+      return;
+    }
+
+    isProcessingScan = true;
+    try {
+      const res = await fetch('/api/material-movement/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          operation_type: currentMode === 'putaway' ? 'PUTAWAY' : 'PICKING',
+          method_type: activeSubMethod,
+          material_code: manual.material_code,
+          material_name: manual.material_name,
+          quantity: manual.quantity,
+          location_code: locationCode,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        const finishedMethod = activeSubMethod;
+        closeScanModal();
+        hideMainErrorBanner();
+        document.getElementById('smartPutAwayCard').classList.add('hidden');
+        document.getElementById('pickingSlotCard').classList.add('hidden');
+        if (finishedMethod === 'MANUAL_PUTAWAY') {
+          backToMainMovementView();
+        }
+
+        const banner = document.getElementById('lastSavedBanner');
+        const bannerHeading = document.getElementById('lastSavedHeading');
+        bannerHeading.textContent =
+          finishedMethod === 'PICKING'
+            ? 'SUCCESSFULLY PICKED FROM STORAGE RACK'
+            : 'SUCCESSFULLY SAVED TO STORAGE RACK';
+        document.getElementById('lastSavedText').textContent = data.message;
+        banner.classList.remove('hidden');
+        showToast(data.message, 'success');
+      } else {
+        const errDetail = data.detail || 'Rack location validation failed.';
+        errorEl.textContent = errDetail;
+        errorEl.classList.remove('hidden');
+        showToast(errDetail, 'error');
+        const scanInput = document.getElementById('rackBarcodeInput');
+        scanInput.value = '';
+        scanInput.focus();
+      }
+    } catch (err) {
+      errorEl.textContent = 'Failed to connect to the server.';
+      errorEl.classList.remove('hidden');
+    } finally {
+      isProcessingScan = false;
+    }
+  }
+
+  document.getElementById('rackBarcodeInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === 'Tab') {
+      e.preventDefault();
+      processScannedRackBarcode(e.target.value);
+    }
+  });
+
+  document.getElementById('manualQuickScanInput').addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter' && e.key !== 'Tab') return;
+    e.preventDefault();
+    const clean = (e.target.value || '').replace(/[\x00-\x1f\x7f]+/g, '').trim().toUpperCase();
+    e.target.value = '';
+    if (!clean) return;
+    try {
+      const res = await fetch(`/api/rack-barcodes/lookup?code=${encodeURIComponent(clean)}`);
+      const data = await res.json();
+      if (res.ok && data.slot) {
+        if (currentRackTab !== data.slot.rack) {
+          await switchRackTab(data.slot.rack);
+        }
+        selectRackSlot(data.slot.slot_code);
+        showToast(`EZCODE 1D selected: ${data.slot.slot_code} (${data.slot.rack})`, 'success');
+      } else {
+        showToast(data.detail || `Barcode '${clean}' not registered.`, 'error');
+      }
+    } catch (err) {
+      showToast('Failed to verify scanned slot barcode.', 'error');
+    }
+  });
+
+  document.getElementById('scanLocationModal').addEventListener('click', (e) => {
+    if (e.target.tagName !== 'BUTTON') {
+      document.getElementById('rackBarcodeInput').focus();
+    }
+  });
+
+  document.getElementById('materialCode').addEventListener('input', (e) => {
+    const code = e.target.value.trim().toUpperCase();
+    const nameInput = document.getElementById('materialName');
+    if (KNOWN_MATERIAL_NAMES[code] && !nameInput.dataset.userEdited) {
+      nameInput.value = KNOWN_MATERIAL_NAMES[code];
+    } else if (KNOWN_MATERIAL_NAMES[code]) {
+      nameInput.value = KNOWN_MATERIAL_NAMES[code];
+    }
+  });
+
+  document.getElementById('materialName').addEventListener('input', (e) => {
+    e.target.dataset.userEdited = e.target.value.trim() ? '1' : '';
+  });
+
+  ['materialCode', 'materialName', 'quantity'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', () => {
+      hideMainErrorBanner();
+      document.getElementById('smartPutAwayCard').classList.add('hidden');
+      document.getElementById('pickingSlotCard').classList.add('hidden');
+    });
+  });
+
+  function showToast(msg, type = 'info') {
+    const box = document.getElementById('toastBox');
+    box.textContent = msg;
+    if (type === 'error') {
+      box.className = 'fixed bottom-5 right-5 bg-rose-600 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg z-50 max-w-md';
+    } else if (type === 'success') {
+      box.className = 'fixed bottom-5 right-5 bg-emerald-600 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg z-50 max-w-md';
+    } else {
+      box.className = 'fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg z-50 max-w-md';
+    }
+    clearTimeout(window.__toastTimer);
+    window.__toastTimer = setTimeout(() => box.classList.add('hidden'), 4500);
+  }
+</script>
+{% endblock %}
