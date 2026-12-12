@@ -6,3 +6,5 @@ itsdangerous
 openpyxl
 firebase-admin
 numpy
+pandas
+
