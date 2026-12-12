@@ -16,7 +16,10 @@ router = APIRouter()
 BASE_DIR = Path(__file__).resolve().parent.parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 AVATAR_DIR = BASE_DIR / "static" / "uploads" / "avatars"
-AVATAR_DIR.mkdir(parents=True, exist_ok=True)
+try:
+    AVATAR_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    pass
 
 
 class ProfileUpdateRequest(BaseModel):

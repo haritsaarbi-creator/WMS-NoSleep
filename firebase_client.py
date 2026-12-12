@@ -50,6 +50,15 @@ def _resolve_cred_path() -> Path:
     )
 
 
+def _load_credentials() -> credentials.Certificate:
+    # Di Vercel: isi JSON service account diambil dari environment variable.
+    # Di laptop: tetap memakai file JSON seperti biasa.
+    sa_json = os.getenv("FIREBASE_SERVICE_ACCOUNT")
+    if sa_json:
+        return credentials.Certificate(json.loads(sa_json))
+    return credentials.Certificate(str(_resolve_cred_path()))
+
+
 def get_firebase_app() -> firebase_admin.App:
     global _app
     if _app is not None:
@@ -57,8 +66,7 @@ def get_firebase_app() -> firebase_admin.App:
     if firebase_admin._apps:
         _app = firebase_admin.get_app()
         return _app
-    cred_path = _resolve_cred_path()
-    cred = credentials.Certificate(str(cred_path))
+    cred = _load_credentials()
     _app = firebase_admin.initialize_app(cred, {"projectId": FIREBASE_WEB_CONFIG["projectId"]})
     return _app
 

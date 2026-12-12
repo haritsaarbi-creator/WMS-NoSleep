@@ -12,8 +12,10 @@ import firebase_client
 
 BASE_DIR = Path(__file__).resolve().parent
 AVATAR_DIR = BASE_DIR / "static" / "uploads" / "avatars"
-AVATAR_DIR.mkdir(parents=True, exist_ok=True)
-
+try:
+    AVATAR_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    pass
 
 def _default_profile(uid: str, email: str = "", full_name: str = "") -> dict[str, Any]:
     derived_name = (full_name or "").strip()
