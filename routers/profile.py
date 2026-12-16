@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 import firebase_client
 import profile_store
+import security
 
 router = APIRouter()
 
@@ -24,9 +25,9 @@ except OSError:
 
 class ProfileUpdateRequest(BaseModel):
     full_name: str
-    role: str
-    email: str
-    phone: str
+    role: Optional[str] = None
+    email: str = ""
+    phone: str = ""
     new_password: Optional[str] = ""
     two_factor_auth: bool = True
 
@@ -41,8 +42,10 @@ def render_html(template_name: str, request: Request, context: dict[str, Any]):
 
 def _current_uid_and_email(request: Request) -> tuple[str, str]:
     user = getattr(request.state, "user", None) or {}
-    uid = str(user.get("uid") or "").strip() or "default_user"
-    email = str(user.get("email") or "").strip()
+    uid = str(user.get("uid") or "").strip()
+    if not uid:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    email = str(user.get("email") or "").strip().lower()
     return uid, email
 
 
@@ -57,6 +60,7 @@ async def profile_page(request: Request):
         {
             "user": dict(prof),
             "profile": dict(prof),
+            "permissions": security.permissions_for(prof.get("role")),
             "active_page": "profile",
         },
     )
@@ -73,15 +77,22 @@ async def get_profile(request: Request):
 @router.post("/api/profile")
 async def update_profile(request: Request, payload: ProfileUpdateRequest):
     uid, current_email = _current_uid_and_email(request)
+    current_prof = profile_store.get_profile(uid, email=current_email)
+    locked_role = security.normalize_role(current_prof.get("role"))
+
+    if payload.role is not None and payload.role.strip():
+        if security.normalize_role(payload.role) != locked_role or payload.role.strip().lower() not in security.VALID_ROLES:
+            raise HTTPException(
+                status_code=403,
+                detail="Perubahan Role / Job Title tidak diizinkan. Hubungi admin Firestore.",
+            )
+
     clean_name = payload.full_name.strip()
-    clean_role = payload.role.strip()
-    clean_email = payload.email.strip() or current_email
+    clean_email = (payload.email or "").strip().lower() or current_email
     clean_phone = payload.phone.strip()
 
     if not clean_name:
         raise HTTPException(status_code=400, detail="Full Name is required.")
-    if not clean_role:
-        raise HTTPException(status_code=400, detail="Role is required.")
 
     new_pw = (payload.new_password or "").strip()
     if new_pw:
@@ -95,7 +106,6 @@ async def update_profile(request: Request, payload: ProfileUpdateRequest):
     prof = profile_store.save_profile_info(
         uid=uid,
         full_name=clean_name,
-        role=clean_role,
         email=clean_email,
         phone=clean_phone,
         two_factor_auth=bool(payload.two_factor_auth),

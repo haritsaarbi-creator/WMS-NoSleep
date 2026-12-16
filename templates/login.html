@@ -48,7 +48,7 @@
                 <label for="fullNameInput" class="block text-xs font-bold text-slate-600 mb-1">Full Name</label>
                 <div class="relative flex items-center">
                     <i class="fa-regular fa-id-card absolute left-4 text-slate-400"></i>
-                    <input type="text" id="fullNameInput" placeholder="e.g. Haritsa Arbi M"
+                    <input type="text" id="fullNameInput" placeholder="e.g. Budi Santoso"
                            class="w-full bg-slate-50 border border-slate-200 text-sm rounded-lg pl-10 pr-4 py-3 focus:outline-blue-600 focus:bg-white transition-all">
                 </div>
             </div>
@@ -218,7 +218,7 @@
             errorBox.classList.add('hidden');
             successBox.classList.add('hidden');
 
-            const email = emailInput.value.trim();
+            const email = emailInput.value.trim().toLowerCase();
             const password = passwordInput.value;
             const fullName = fullNameInput.value.trim();
 
@@ -248,9 +248,10 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         id_token: idToken,
-                        remember_me: Boolean(rememberInput.checked),
+                        remember_me: true,
                         next: nextInput.value || '/',
-                        full_name: fullName
+                        full_name: fullName,
+                        is_signup: authMode === 'signup'
                     })
                 });
                 const data = await res.json();

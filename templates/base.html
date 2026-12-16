@@ -38,24 +38,26 @@
         }
     </style>
 </head>
+{% set u = profile if profile is defined and profile else (request.state.user if request.state and request.state.user else {'full_name': 'Warehouse Operator', 'role': 'operator', 'email': '', 'phone': '', 'avatar': ''}) %}
+{% set user_role = (u.role or 'operator')|lower %}
+{% set is_admin_role = user_role in ['leader', 'supervisor'] %}
 {% set nav_items = [
-    ('home', '/', 'fa-chart-pie', 'text-blue-400', 'Home'),
-    ('activity_log', '/activity-log', 'fa-clock-rotate-left', 'text-sky-400', 'Activity Log'),
-    ('material_movement', '/material-movement', 'fa-barcode', 'text-emerald-400', 'Material Movement'),
-    ('rack_detail', '/rack-detail', 'fa-cubes', 'text-amber-400', 'Rack Detail'),
-    ('rack_barcodes', '/rack-barcodes', 'fa-tags', 'text-teal-400', 'Rack Barcodes (224)'),
-    ('forecasting', '/forecasting', 'fa-chart-line', 'text-cyan-400', 'Outbound Forecasting'),
-    ('master', '/master', 'fa-folder-open', 'text-rose-400', 'Master Material Data'),
-    ('profile', '/profile', 'fa-user-gear', 'text-indigo-400', 'Profile & Settings'),
+    ('home', '/', 'fa-chart-pie', 'text-blue-400', 'Home', true),
+    ('material_movement', '/material-movement', 'fa-barcode', 'text-emerald-400', 'Material Movement', true),
+    ('rack_detail', '/rack-detail', 'fa-cubes', 'text-amber-400', 'Rack Detail', true),
+    ('rack_barcodes', '/rack-barcodes', 'fa-tags', 'text-teal-400', 'Rack Barcodes (224)', true),
+    ('master', '/master', 'fa-folder-open', 'text-rose-400', 'Master Material Data', true),
+    ('activity_log', '/activity-log', 'fa-clock-rotate-left', 'text-sky-400', 'Activity Log', true),
+    ('forecasting', '/forecasting', 'fa-chart-line', 'text-cyan-400', 'Outbound Forecasting', is_admin_role),
+    ('profile', '/profile', 'fa-user-gear', 'text-indigo-400', 'Profile & Settings', true),
 ] %}
-{% set u = profile if profile is defined and profile else (request.state.user if request.state and request.state.user else {'full_name': 'Ahmad', 'role': 'Section Head', 'email': '', 'phone': '', 'avatar': ''}) %}
-{% set n = (u.full_name or 'Ahmad').split() %}
+{% set n = (u.full_name or 'Warehouse Operator').split() %}
 {% set initial_letters = (n[0][0] ~ (n[1][0] if n|length > 1 else ''))|upper %}
 
 <body
     class="bg-slate-50 flex h-screen overflow-hidden m-0 p-0"
-    data-user-name="{{ u.full_name or 'Ahmad' }}"
-    data-user-role="{{ u.role or 'Section Head' }}"
+    data-user-name="{{ u.full_name or 'Warehouse Operator' }}"
+    data-user-role="{{ user_role }}"
     data-user-email="{{ u.email or '' }}"
     data-user-phone="{{ u.phone or '' }}"
     data-user-avatar="{{ u.avatar or '' }}"
@@ -78,7 +80,7 @@
 
             <!-- Navigation Menu -->
             <nav class="sb-nav flex flex-col px-3 gap-1 overflow-y-auto overflow-x-hidden max-h-[calc(100vh-200px)]">
-                {% for key, href, icon, color, label in nav_items %}
+                {% for key, href, icon, color, label, visible in nav_items if visible %}
                 <a href="{{ href }}" title="{{ label }}"
                    class="sb-link flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors {% if active_page == key %}bg-slate-800/80 text-white font-semibold shadow-sm{% else %}text-slate-400 hover:bg-slate-800/40 hover:text-white{% endif %}">
                     <i class="fa-solid {{ icon }} w-5 text-center shrink-0 {{ color }}"></i>
@@ -126,10 +128,6 @@
                     <i class="fa-regular fa-calendar text-slate-400"></i>
                     <span>{{ request.state.today if request.state and request.state.today else '' }}</span>
                 </div>
-                <button type="button" aria-label="Notifications" class="bg-slate-800 hover:bg-slate-700 w-8 h-8 rounded-full flex items-center justify-center text-white transition-colors relative">
-                    <i class="fa-regular fa-bell text-xs"></i>
-                    <span class="absolute top-1 right-1 w-2 h-2 bg-rose-500 rounded-full"></span>
-                </button>
             </div>
         </header>
 
@@ -141,7 +139,7 @@
 
     <script>
         function computeUserInitials(name) {
-            var clean = (name || 'Ahmad').trim();
+            var clean = (name || 'WO').trim();
             if (!clean) return 'AH';
             var parts = clean.split(/\s+/);
             if (parts.length >= 2) {
@@ -168,8 +166,8 @@
 
         window.syncAllProfileUI = function (prof) {
             if (!prof) return;
-            var fullName = (prof.full_name || '').trim() || 'Ahmad';
-            var role = (prof.role || '').trim() || 'Section Head';
+            var fullName = (prof.full_name || '').trim() || 'Warehouse Operator';
+            var role = (prof.role || '').trim() || 'operator';
             var email = (prof.email || '').trim();
             var phone = (prof.phone || '').trim();
             var avatar = (prof.avatar || '').trim();
@@ -236,8 +234,8 @@
 
             var ds = document.body ? document.body.dataset : {};
             var serverUser = {
-                full_name: ds.userName || 'Ahmad',
-                role: ds.userRole || 'Section Head',
+                full_name: ds.userName || 'Warehouse Operator',
+                role: ds.userRole || 'operator',
                 email: ds.userEmail || '',
                 phone: ds.userPhone || '',
                 avatar: ds.userAvatar || ''

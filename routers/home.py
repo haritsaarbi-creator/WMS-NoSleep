@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 
 import inventory_store
+import security
 
 router = APIRouter()
 
@@ -107,14 +108,16 @@ async def root_home_page(request: Request):
 @router.get("/home", response_class=HTMLResponse)
 async def home_page(request: Request):
     current_user = getattr(request.state, "user", None) or {
-        "full_name": "Haritsa Arbi M",
-        "role": "Section Head",
+        "full_name": "Warehouse Operator",
+        "role": "operator",
     }
+    role = security.normalize_role(current_user.get("role"))
     overview = _build_overview(days=7)
     ctx = {
         "request": request,
         "active_page": "home",
         "user": current_user,
+        "can_view_activity_log": security.can_access(role, "activity_log"),
         "overview": overview,
     }
     return templates.TemplateResponse(

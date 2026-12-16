@@ -27,15 +27,16 @@ def _parse_bay_level(slot_code: str) -> tuple[int, int]:
 
 
 def _zone_label(level: int) -> str:
-    if level in (2, 3):
-        return "Golden Zone"
     if level == 1:
-        return "Floor / Heavy Zone"
-    return "Upper Reserve Zone"
+        return "Bottom Heavy Tier (L01)"
+    if level in (2, 3):
+        return "Lower-Mid Tier"
+    if level in (4, 5):
+        return "Mid-Upper Tier"
+    return "Top Light Tier"
 
 
 def _build_barcode_items(rack: Optional[str] = None) -> list[dict[str, Any]]:
-    inventory_store.init_inventory()
     slots = inventory_store.list_slots(rack=rack)
     items: list[dict[str, Any]] = []
     for s in slots:
@@ -63,7 +64,7 @@ async def rack_barcodes_page(request: Request, rack: Optional[str] = Query(defau
     user = getattr(
         request.state,
         "user",
-        {"full_name": "Haritsa Arbi M", "role": "Section Head", "avatar": ""},
+        {"full_name": "Warehouse Operator", "role": "operator", "avatar": ""},
     )
     items = _build_barcode_items(rack=rack)
     rack_counts = {
@@ -107,7 +108,6 @@ async def api_lookup_rack_barcode(code: str = Query(..., min_length=1)):
     if not clean:
         raise HTTPException(status_code=400, detail="Barcode slot cannot be empty.")
 
-    inventory_store.init_inventory()
     for s in inventory_store.list_slots():
         if s["slot_code"].upper() == clean:
             bay, level = _parse_bay_level(s["slot_code"])

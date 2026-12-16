@@ -28,33 +28,33 @@
           type="button"
           data-rack-tab="Rack A"
           onclick="switchRackTab('Rack A')"
-          class="rack-tab-btn px-4 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition"
+          class="rack-tab-btn px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition"
         >
-          Rack A
+          Rack A (Aileron)
         </button>
         <button
           type="button"
           data-rack-tab="Rack B"
           onclick="switchRackTab('Rack B')"
-          class="rack-tab-btn px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
+          class="rack-tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
         >
-          Rack B
+          Rack B (Spoiler)
         </button>
         <button
           type="button"
           data-rack-tab="Rack C"
           onclick="switchRackTab('Rack C')"
-          class="rack-tab-btn px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
+          class="rack-tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
         >
-          Rack C
+          Rack C (Elevator)
         </button>
         <button
           type="button"
           data-rack-tab="Rack D"
           onclick="switchRackTab('Rack D')"
-          class="rack-tab-btn px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
+          class="rack-tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
         >
-          Rack D
+          Rack D (Yaw Damper)
         </button>
       </div>
     </div>
@@ -87,8 +87,8 @@
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
     <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
       <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Rack Load</p>
-      <p id="statTotalLoad" class="text-xl font-extrabold text-slate-900 font-mono mt-1">0 / 134,400 kg</p>
-      <p id="statRackName" class="text-xs text-slate-500 mt-0.5">Rack A &middot; 56 Slots</p>
+      <p id="statTotalLoad" class="text-xl font-extrabold text-slate-900 font-mono mt-1">0 / 16,800 kg</p>
+      <p id="statRackName" class="text-xs text-slate-500 mt-0.5">Rack A (Aileron) &middot; 56 Slots</p>
     </div>
 
     <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
@@ -133,6 +133,9 @@
       <div class="bg-slate-100/80 border border-slate-200/70 rounded-2xl p-4 overflow-x-auto">
         <div id="rackSlotsGrid" class="grid grid-cols-8 gap-2.5 min-w-[680px]"></div>
       </div>
+
+      <!-- Level Weight Load Strip (Max 2,400 kg per Level) -->
+      <div id="rackLevelLoadStrip" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-[11px]"></div>
 
       <!-- Capacity Color Legend -->
       <div class="flex flex-wrap items-center justify-center gap-6 text-xs text-slate-600 pt-1">
@@ -219,6 +222,7 @@
             <div id="spCapacityBar" class="h-full rounded-full bg-[#10B981] transition-all" style="width: 0%"></div>
           </div>
           <p id="spUtilizationNote" class="text-[11px] text-slate-500 text-right">0% utilized</p>
+          <p id="spLevelUtilizationNote" class="text-[11px] text-indigo-700 font-semibold text-right">Level load: 0 / 2,400 kg</p>
         </div>
       </div>
 
@@ -247,8 +251,11 @@
 
 {% block scripts %}
 <script>
+  const RACK_TO_COMPONENT = {{ rack_to_component | tojson }};
+  const LEVEL_MAX_KG = {{ level_max_kg | float }};
   let currentRackTab = 'Rack A';
   let rackSlotsCache = {};
+  let levelUsedCache = {};
   let selectedSlotCode = null;
 
   function parseSlotCoordinates(slotCode) {
@@ -261,20 +268,22 @@
   }
 
   function getZoneLabel(level) {
-    if (level === 2 || level === 3) return 'Golden Zone';
-    if (level === 1) return 'Floor / Heavy Zone';
-    return 'Upper Reserve Zone';
+    if (level === 1) return 'Bottom Heavy Tier (L01)';
+    if (level === 2 || level === 3) return 'Lower-Mid Tier';
+    if (level === 4 || level === 5) return 'Mid-Upper Tier';
+    return 'Top Light Tier';
   }
 
   async function switchRackTab(rackName) {
     currentRackTab = rackName;
-    document.getElementById('frontViewRackTitle').textContent = `Front-View ${rackName}`;
+    const comp = RACK_TO_COMPONENT[rackName] || '';
+    document.getElementById('frontViewRackTitle').textContent = `Front-View ${rackName}${comp ? ' — ' + comp : ''}`;
 
     document.querySelectorAll('.rack-tab-btn').forEach((btn) => {
       if (btn.dataset.rackTab === rackName) {
-        btn.className = 'rack-tab-btn px-4 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition';
+        btn.className = 'rack-tab-btn px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition';
       } else {
-        btn.className = 'rack-tab-btn px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        btn.className = 'rack-tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
       }
     });
 
@@ -290,30 +299,53 @@
       const slots = data.slots || [];
 
       rackSlotsCache = {};
+      levelUsedCache = {};
       slots.forEach((slot) => {
         rackSlotsCache[slot.slot_code] = slot;
+        const lv = Number(slot.level || parseSlotCoordinates(slot.slot_code).level);
+        levelUsedCache[lv] = Number(((levelUsedCache[lv] || 0) + Number(slot.used_kg || 0)).toFixed(3));
       });
 
       updateRackSummaryStats(rackName, slots);
+      renderLevelLoadStrip();
       renderRackGrid(slots);
     } catch (err) {
       console.error('Failed to load rack detail:', err);
     }
   }
 
+  function renderLevelLoadStrip() {
+    const strip = document.getElementById('rackLevelLoadStrip');
+    if (!strip) return;
+    let html = '';
+    for (let lv = 7; lv >= 1; lv--) {
+      const used = levelUsedCache[lv] || 0;
+      const pct = Math.min(100, Math.round((used / LEVEL_MAX_KG) * 100));
+      const color = pct >= 90 ? 'text-rose-700 bg-rose-50 border-rose-200' : pct >= 70 ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-slate-700 bg-slate-50 border-slate-200';
+      html += `
+        <div class="border rounded-lg px-2.5 py-1.5 ${color}">
+          <div class="font-bold">Level 0${lv}</div>
+          <div class="font-mono text-[10px]">${used.toFixed(1)} / ${LEVEL_MAX_KG} kg</div>
+        </div>
+      `;
+    }
+    strip.innerHTML = html;
+  }
+
   function updateRackSummaryStats(rackName, slots) {
-    const totalUsed = slots.reduce((sum, s) => sum + (s.used_kg || 0), 0);
-    const totalMax = slots.reduce((sum, s) => sum + (s.max_kg || 2400), 0);
+    const totalUsed = Number(slots.reduce((sum, s) => sum + (s.used_kg || 0), 0).toFixed(2));
+    const totalMax = Number(slots.reduce((sum, s) => sum + (s.max_kg || 300), 0).toFixed(2));
     const emptyCount = slots.filter((s) => s.status === 'EMPTY').length;
-    const partialCount = slots.filter((s) => s.status === 'NEAR_CAPACITY').length;
+    const nearCount = slots.filter((s) => s.status === 'NEAR_CAPACITY').length;
     const fullCount = slots.filter((s) => s.status === 'FULL').length;
     const pct = totalMax > 0 ? ((totalUsed / totalMax) * 100).toFixed(1) : '0.0';
+    const comp = RACK_TO_COMPONENT[rackName] || '';
 
     document.getElementById('statTotalLoad').textContent = `${totalUsed.toLocaleString()} / ${totalMax.toLocaleString()} kg`;
-    document.getElementById('statRackName').textContent = `${rackName} · ${slots.length} Slots`;
+    document.getElementById('statRackName').textContent = `${rackName}${comp ? ' (' + comp + ')' : ''} · ${slots.length} Slots`;
     document.getElementById('statOccupancyPct').textContent = `${pct}%`;
     document.getElementById('statEmptySlots').textContent = `${emptyCount} Slots`;
-    document.getElementById('statOccupiedSlots').textContent = `${partialCount} Partial · ${fullCount} Full`;
+    document.getElementById('statOccupiedSlots').textContent = `${nearCount} Near · ${fullCount} Full`;
   }
 
   function renderRackGrid(slots) {
@@ -382,7 +414,7 @@
       const latest = slot.items[slot.items.length - 1];
       const matName = latest.material_name ? ` (${latest.material_name})` : '';
       document.getElementById('spMaterialInfo').textContent = `${latest.material_code}${matName}`;
-      document.getElementById('spCurrentQty').textContent = `${slot.used_kg} kg (${latest.quantity} pcs)`;
+      document.getElementById('spCurrentQty').textContent = `${Number(slot.used_kg).toFixed(2)} kg (${latest.quantity} pcs)`;
       document.getElementById('spEntryDate').textContent = latest.entry_date || '-';
 
       if (slot.items.length > 1) {
@@ -392,7 +424,7 @@
             (it) => `
               <div class="flex items-center justify-between bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1.5 text-[11px]">
                 <span class="font-mono font-bold text-slate-800">${it.material_code}${it.material_name ? ' · ' + it.material_name : ''}</span>
-                <span class="font-semibold text-slate-600">${it.quantity} pcs</span>
+                <span class="font-semibold text-slate-600">${it.quantity} pcs (${Number(it.weight_kg || 0).toFixed(2)} kg)</span>
               </div>
             `
           )
@@ -407,10 +439,13 @@
       multiWrapper.classList.add('hidden');
     }
 
-    const remainingKg = Math.max(0, slot.max_kg - slot.used_kg);
+    const remainingKg = Math.max(0, Number((slot.max_kg - slot.used_kg).toFixed(2)));
     const pct = Math.min(100, Math.round((slot.used_kg / slot.max_kg) * 100));
     document.getElementById('spCapacityText').textContent = `${remainingKg} kg / ${slot.max_kg} kg max`;
-    document.getElementById('spUtilizationNote').textContent = `${pct}% utilized (${slot.used_kg} kg occupied)`;
+    document.getElementById('spUtilizationNote').textContent = `${pct}% utilized (${Number(slot.used_kg).toFixed(2)} kg occupied)`;
+
+    const lvUsed = levelUsedCache[level] || 0;
+    document.getElementById('spLevelUtilizationNote').textContent = `Level 0${level} load: ${lvUsed.toFixed(2)} / ${LEVEL_MAX_KG.toLocaleString()} kg`;
 
     const bar = document.getElementById('spCapacityBar');
     bar.style.width = `${pct}%`;

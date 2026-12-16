@@ -5,13 +5,14 @@ from io import BytesIO
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Form, Query, Request
+from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
 
 import inventory_store
+import security
 
 router = APIRouter()
 
@@ -19,11 +20,22 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
+def _require_activity_log_access(request: Request) -> None:
+    user = getattr(request.state, "user", None) or {}
+    role = security.normalize_role(user.get("role"))
+    if not security.can_access(role, "activity_log"):
+        raise HTTPException(
+            status_code=403,
+            detail="Akses ditolak: menu Activity Log hanya tersedia untuk Leader dan Supervisor.",
+        )
+
+
 @router.get("/activity-log", response_class=HTMLResponse)
 async def activity_log_page(request: Request):
+    _require_activity_log_access(request)
     current_user = getattr(request.state, "user", None) or {
-        "full_name": "Haritsa Arbi M",
-        "role": "Section Head",
+        "full_name": "Warehouse Leader",
+        "role": "leader",
     }
     ctx = {
         "request": request,
@@ -40,12 +52,14 @@ async def activity_log_page(request: Request):
 
 @router.get("/api/activity-log")
 async def api_activity_log(
+    request: Request,
     start_date: Optional[str] = Query(default=None),
     end_date: Optional[str] = Query(default=None),
     activity_type: str = Query(default="All"),
     search: str = Query(default=""),
     sort: str = Query(default="desc"),
 ):
+    _require_activity_log_access(request)
     items = inventory_store.query_activity_logs(
         start_date=start_date,
         end_date=end_date,
@@ -57,7 +71,8 @@ async def api_activity_log(
 
 
 @router.post("/api/activity-log/{log_id}/note")
-async def update_activity_note(log_id: str, note: str = Form("")):
+async def update_activity_note(request: Request, log_id: str, note: str = Form("")):
+    _require_activity_log_access(request)
     clean_note = note.strip()
     ok = inventory_store.update_activity_note(log_id, clean_note)
     if not ok:
@@ -67,12 +82,14 @@ async def update_activity_note(log_id: str, note: str = Form("")):
 
 @router.get("/api/activity-log/export")
 async def export_activity_log_excel(
+    request: Request,
     start_date: Optional[str] = Query(default=None),
     end_date: Optional[str] = Query(default=None),
     activity_type: str = Query(default="All"),
     search: str = Query(default=""),
     sort: str = Query(default="desc"),
 ):
+    _require_activity_log_access(request)
     items = inventory_store.query_activity_logs(
         start_date=start_date,
         end_date=end_date,

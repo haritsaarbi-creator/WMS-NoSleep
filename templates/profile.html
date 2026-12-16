@@ -3,9 +3,9 @@
 {% block title %}User Profile - WMS Rack Optimizer{% endblock %}
 
 {% block content %}
-{% set p = profile if profile is defined and profile else (user if user is defined and user else (request.state.user if request.state and request.state.user else {'full_name': 'Ahmad', 'role': 'Section Head', 'email': 'ahmadaffaa07@gmail.com', 'phone': '+62 812-0000-0000', 'avatar': '', 'two_factor_auth': True})) %}
-{% set p_name = p.full_name or 'Ahmad' %}
-{% set p_role = p.role or 'Section Head' %}
+{% set p = profile if profile is defined and profile else (user if user is defined and user else (request.state.user if request.state and request.state.user else {'full_name': 'Warehouse Operator', 'role': 'operator', 'email': '', 'phone': '', 'avatar': '', 'two_factor_auth': True})) %}
+{% set p_name = p.full_name or 'Warehouse Operator' %}
+{% set p_role = (p.role or 'operator')|lower %}
 {% set p_parts = p_name.split() %}
 {% set p_initials = (p_parts[0][0] ~ (p_parts[1][0] if p_parts|length > 1 else ''))|upper %}
 
@@ -116,14 +116,15 @@
 
             <div>
               <label for="roleInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                Job Title / Role
+                Job Title / Role <span class="text-[10px] font-normal text-slate-400">(Managed in Firestore)</span>
               </label>
               <input
                 id="roleInput"
                 type="text"
                 value="{{ p_role }}"
-                required
-                class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                readonly
+                disabled
+                class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-slate-100 text-slate-500 font-semibold uppercase cursor-not-allowed"
               />
             </div>
           </div>
@@ -177,34 +178,18 @@
         </div>
 
         <div class="divide-y divide-slate-100 text-xs">
+          {% for menu_label, access_level in permissions or [] %}
           <div class="py-3 flex items-center justify-between">
-            <span class="text-slate-700 font-medium">Home</span>
+            <span class="text-slate-700 font-medium">{{ menu_label }}</span>
+            {% if access_level == 'View & Edit' %}
             <span class="text-emerald-600 font-bold">Full Access</span>
+            {% elif access_level == 'View only' %}
+            <span class="text-amber-600 font-bold">View Only</span>
+            {% else %}
+            <span class="text-rose-500 font-bold">No Access</span>
+            {% endif %}
           </div>
-          <div class="py-3 flex items-center justify-between">
-            <span class="text-slate-700 font-medium">Activity Log</span>
-            <span class="text-emerald-600 font-bold">Full Access</span>
-          </div>
-          <div class="py-3 flex items-center justify-between">
-            <span class="text-slate-700 font-medium">Scan / Input</span>
-            <span class="text-emerald-600 font-bold">Full Access</span>
-          </div>
-          <div class="py-3 flex items-center justify-between">
-            <span class="text-slate-700 font-medium">Rack Detail</span>
-            <span class="text-emerald-600 font-bold">Full Access</span>
-          </div>
-          <div class="py-3 flex items-center justify-between">
-            <span class="text-slate-700 font-medium">Smart Put Away</span>
-            <span class="text-emerald-600 font-bold">Full Access</span>
-          </div>
-          <div class="py-3 flex items-center justify-between">
-            <span class="text-slate-700 font-medium">Outbound Forecasting</span>
-            <span class="text-emerald-600 font-bold">Full Access</span>
-          </div>
-          <div class="py-3 flex items-center justify-between">
-            <span class="text-slate-700 font-medium">Master Material Data</span>
-            <span class="text-emerald-600 font-bold">Full Access</span>
-          </div>
+          {% endfor %}
         </div>
       </section>
 
@@ -256,8 +241,8 @@
   function getCurrentProfileState() {
     var ds = document.body ? document.body.dataset : {};
     return {
-      full_name: ds.userName || 'Ahmad',
-      role: ds.userRole || 'Section Head',
+      full_name: ds.userName || 'Warehouse Operator',
+      role: ds.userRole || 'operator',
       email: ds.userEmail || '',
       phone: ds.userPhone || '',
       avatar: ds.userAvatar || '',
@@ -267,8 +252,8 @@
 
   function renderProfilePageState(prof) {
     if (!prof) return;
-    var name = (prof.full_name || '').trim() || 'Ahmad';
-    var role = (prof.role || '').trim() || 'Section Head';
+    var name = (prof.full_name || '').trim() || 'Warehouse Operator';
+    var role = (prof.role || '').trim() || 'operator';
     var email = (prof.email || '').trim();
     var phone = (prof.phone || '').trim();
     var avatar = (prof.avatar || '').trim();
@@ -301,7 +286,6 @@
     var current = getCurrentProfileState();
     var payload = {
       full_name: document.getElementById('fullNameInput').value.trim(),
-      role: document.getElementById('roleInput').value.trim(),
       email: document.getElementById('emailInput').value.trim(),
       phone: document.getElementById('phoneInput').value.trim(),
       new_password: document.getElementById('newPasswordInput').value,

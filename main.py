@@ -1,11 +1,18 @@
 from __future__ import annotations
 
+import logging
 from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+
+try:
+    from google.api_core.exceptions import ResourceExhausted
+except Exception:  # pragma: no cover
+    class ResourceExhausted(Exception):
+        pass
 
 import inventory_store
 import profile_store
@@ -33,8 +40,23 @@ PUBLIC_PATHS = {"/login", "/logout", "/health", "/auth/firebase-session"}
 
 @app.on_event("startup")
 def startup_sync_firestore() -> None:
-    inventory_store.init_inventory()
-    inventory_store.init_master_materials()
+    try:
+        inventory_store.init_inventory()
+        inventory_store.init_master_materials()
+    except ResourceExhausted as exc:
+        logging.warning(
+            "Kuota Firestore penuh saat startup (ResourceExhausted). "
+            "Server tetap menyala menggunakan data fallback lokal: %s",
+            exc,
+        )
+        inventory_store._FIRESTORE_QUOTA_EXCEEDED = True
+        inventory_store.load_local_fallback()
+    except Exception as exc:
+        logging.warning(
+            "Gagal sinkronisasi awal ke Firestore (%s). Menggunakan data fallback lokal.",
+            exc,
+        )
+        inventory_store.load_local_fallback()
 
 
 @app.middleware("http")
@@ -47,16 +69,16 @@ async def attach_current_user(request: Request, call_next):
 
     if payload and payload.get("uid"):
         uid = str(payload["uid"])
-        email = str(payload.get("email") or "")
-        fallback_name = str(payload.get("name") or "")
+        email = str(payload.get("email") or "").strip().lower()
+        fallback_name = str(payload.get("name") or "").strip()
         try:
             request.state.user = profile_store.get_profile(uid, email=email, full_name=fallback_name)
         except Exception:
             request.state.user = {
                 "uid": uid,
                 "username": uid,
-                "full_name": fallback_name or email or "Warehouse User",
-                "role": "Section Head",
+                "full_name": fallback_name or email or "Warehouse Operator",
+                "role": "operator",
                 "email": email,
                 "phone": "",
                 "avatar": "",

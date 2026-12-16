@@ -7,11 +7,12 @@ from typing import Any, Optional
 
 import numpy as np
 import pandas as pd
-from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 
 import firebase_client
+import security
 
 router = APIRouter()
 
@@ -31,6 +32,19 @@ METHOD_LABELS: dict[str, str] = {
 }
 
 
+_FORECAST_CACHE: dict[str, dict[str, Any]] = {}
+
+
+def _require_forecasting_access(request: Request) -> None:
+    user = getattr(request.state, "user", None) or {}
+    role = security.normalize_role(user.get("role"))
+    if not security.can_access(role, "forecasting"):
+        raise HTTPException(
+            status_code=403,
+            detail="Akses ditolak: menu Outbound Forecasting hanya tersedia untuk Leader dan Supervisor.",
+        )
+
+
 def _forecast_doc_id(request: Request) -> str:
     user = getattr(request.state, "user", None) or {}
     uid = str(user.get("uid") or "").strip()
@@ -38,28 +52,43 @@ def _forecast_doc_id(request: Request) -> str:
 
 
 def _save_forecast_to_firestore(doc_id: str, model_name: str, export_rows: list[dict[str, Any]]) -> None:
-    db = firebase_client.get_db()
-    db.collection("forecasts").document(doc_id).set(
-        {
-            "model_name": model_name,
-            "rows": export_rows,
-            "updated_at": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
-        }
-    )
+    payload = {
+        "model_name": model_name,
+        "rows": export_rows,
+        "updated_at": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+    _FORECAST_CACHE[doc_id] = payload
+    try:
+        db = firebase_client.get_db()
+        db.collection("forecasts").document(doc_id).set(payload)
+    except Exception:
+        pass
 
 
 def _clear_forecast_in_firestore(doc_id: str) -> None:
-    db = firebase_client.get_db()
-    ref = db.collection("forecasts").document(doc_id)
-    if ref.get().exists:
-        ref.delete()
+    _FORECAST_CACHE.pop(doc_id, None)
+    try:
+        db = firebase_client.get_db()
+        ref = db.collection("forecasts").document(doc_id)
+        if ref.get().exists:
+            ref.delete()
+    except Exception:
+        pass
 
 
 def _load_forecast_from_firestore(doc_id: str) -> Optional[dict[str, Any]]:
-    db = firebase_client.get_db()
-    snap = db.collection("forecasts").document(doc_id).get()
-    if snap.exists:
-        return snap.to_dict()
+    if doc_id in _FORECAST_CACHE:
+        return _FORECAST_CACHE[doc_id]
+    try:
+        db = firebase_client.get_db()
+        snap = db.collection("forecasts").document(doc_id).get()
+        if snap.exists:
+            data = snap.to_dict()
+            if data:
+                _FORECAST_CACHE[doc_id] = data
+            return data
+    except Exception:
+        pass
     return None
 
 
@@ -189,6 +218,7 @@ def _build_context(
 
 @router.get("/forecasting", response_class=HTMLResponse)
 async def forecasting_page(request: Request):
+    _require_forecasting_access(request)
     ctx = _build_context(request, selected_method="sma", error=None, has_data=False)
     return templates.TemplateResponse(request=request, name="forecasting.html", context=ctx)
 
@@ -199,6 +229,7 @@ async def forecasting_process(
     file: UploadFile = File(...),
     method: str = Form("sma"),
 ):
+    _require_forecasting_access(request)
     chosen_method = method if method in MIN_PERIODS else "sma"
     min_required = MIN_PERIODS[chosen_method]
     method_label = METHOD_LABELS[chosen_method]
@@ -329,6 +360,7 @@ async def forecasting_process(
 
 @router.get("/forecasting/download")
 async def download_forecast_excel(request: Request):
+    _require_forecasting_access(request)
     doc_id = _forecast_doc_id(request)
     saved = _load_forecast_from_firestore(doc_id)
     rows = (saved or {}).get("rows") or []

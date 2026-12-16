@@ -19,12 +19,14 @@
       >
         + Material Movement
       </a>
+      {% if can_view_activity_log %}
       <a
         href="/activity-log"
         class="h-9 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center transition"
       >
         Open Activity Log
       </a>
+      {% endif %}
     </div>
   </div>
 
@@ -131,9 +133,11 @@
         <h2 class="text-sm font-bold text-slate-900">Recent Activity</h2>
         <p class="text-xs text-slate-500">Latest 5 movements recorded from Material Movement</p>
       </div>
+      {% if can_view_activity_log %}
       <a href="/activity-log" class="text-xs font-semibold text-blue-600 hover:text-blue-700">
         Activity Log
       </a>
+      {% endif %}
     </div>
 
     <div class="overflow-x-auto">
